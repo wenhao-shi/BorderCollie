@@ -129,16 +129,17 @@ are prepared for the app UI to launch.
   bar rather than a native `ProgressView`, because it shows two values on one
   line: quota left (`remainingPercentage`) and the window's wall-clock time
   left (`UsageLimitDisplay.timeRemainingPercentage`), both on the remaining
-  scale. The bar runs to the larger and splits where the smaller ends; the
-  usage segment is tinted by `Double.quotaTint`, the time segment is neutral.
-  Neutral-then-tinted = under pace (tinted tail is the cushion);
-  tinted-then-neutral = will run out before reset (neutral tail is the
-  shortfall). Colour only reinforces the percentage text; it is never the
-  sole channel — the time left is also in the tooltip and accessibility value.
+  scale. The fill always starts at the leading edge, is tinted by
+  `Double.quotaTint`, and its length is the quota left. A thin vertical mark is
+  the time left. Fill past the mark = under pace; fill short of it = will run
+  out before reset. Do not cover the fill with a neutral time segment: usage on
+  pace then draws an all-grey bar that looks disabled. Colour only reinforces
+  the percentage text; it is never the sole channel — the time left is also in
+  the tooltip and accessibility value.
 - Window length comes from the tier name (`QuotaWindowLength`); unknown length,
-  unknown reset, or a reset already passed → plain tinted fill rather than a
-  wrong split. Time left moves with the clock (one-minute `TimelineView`), not
-  with refreshes.
+  unknown reset, or a reset already passed → no mark rather than a wrong
+  one. Time left moves with the clock (one-minute `TimelineView`), not with
+  refreshes.
 - Keep updated time static until the next refresh.
 - Do not show auth implementation details in any user-facing string, happy path
   or error path. "Not signed in to Codex", not "No Codex OAuth credentials".
