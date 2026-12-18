@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension UsageAgent {
-    static let dashboardOrder: [UsageAgent] = [.codex, .claudeCode]
+    static let dashboardOrder: [UsageAgent] = [.codex, .claudeCode, .antigravity]
 
     /// Brand-representative, and the single source for every mark, legend chip,
     /// and callout dot.
@@ -14,6 +14,7 @@ extension UsageAgent {
         switch self {
         case .codex: Color(nsColor: .labelColor)
         case .claudeCode: .orange
+        case .antigravity: .blue
         }
     }
 
@@ -33,6 +34,7 @@ extension UsageAgent {
         switch self {
         case .claudeCode: .claudeCode
         case .codex: .codex
+        case .antigravity: .antigravity
         }
     }
 }
@@ -43,8 +45,8 @@ struct UsageAgentIconView: View {
     var size: CGFloat = 16
 
     /// Never apply `foregroundStyle` here: inside a `Menu` the row bridges to
-    /// `NSMenuItem.image`, and a styled icon drops out entirely. Claude's art is
-    /// full-colour and Codex is a template whose ambient label colour already is
+    /// `NSMenuItem.image`, and a styled icon drops out entirely. Claude's and
+    /// Antigravity's art is full-colour and Codex is a template whose ambient label colour already is
     /// its `chartColor`, so no agent needs a tint.
     var body: some View {
         AgentIconView(icon: agent.icon, size: size)

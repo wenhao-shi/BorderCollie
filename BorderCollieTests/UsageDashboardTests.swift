@@ -423,6 +423,8 @@ struct UsageDashboardTests {
         let summaries = UsageDashboardPresentation.agentSummaries(from: aggregate)
         #expect(summaries.map(\.agent) == [.codex, .claudeCode])
         #expect(summaries.first { $0.agent == .codex }?.hasPartialPricing == true)
+        #expect(summaries.map { $0.share(of: aggregate, metric: .tokens) }.reduce(0, +) == 1)
+        #expect(summaries.map { $0.share(of: aggregate, metric: .cost) } == [0, 1])
         #expect(UsageDashboardPresentation.chartAgents(from: aggregate, metric: .cost) == [.claudeCode])
         #expect(UsageDashboardPresentation.chartAgents(from: aggregate, metric: .tokens) == [.codex, .claudeCode])
         let day = try #require(UsageDashboardPresentation.dayBreakdown(from: aggregate).first)

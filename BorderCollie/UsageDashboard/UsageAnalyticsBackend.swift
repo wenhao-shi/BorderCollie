@@ -329,6 +329,7 @@ actor UsageAnalyticsBackend {
         importers: [any UsageSourceImporter] = [
             ClaudeCodeUsageImporter(),
             CodexUsageImporter(),
+            AntigravityUsageImporter(),
         ],
         pricingEngine: UsagePricingEngine = UsagePricingEngine()
     ) {

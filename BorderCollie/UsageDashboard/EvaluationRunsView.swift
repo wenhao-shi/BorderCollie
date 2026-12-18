@@ -422,7 +422,7 @@ private struct EvaluationRunDetailView: View {
                             HStack(spacing: 7) {
                                 UsageAgentIconView(agent: row.agent, size: 14)
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(row.modelID).lineLimit(1)
+                                    Text(UsageDashboardPresentation.modelName(row.modelID)).lineLimit(1)
                                     Text(row.agent.displayName)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
@@ -461,7 +461,7 @@ private struct EvaluationRunDetailView: View {
                             HStack(spacing: UsageDesign.Spacing.medium) {
                                 UsageAgentIconView(agent: turn.agent, size: 14)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("Turn \(index + 1) · \(turn.modelID)")
+                                    Text("Turn \(index + 1) · \(UsageDashboardPresentation.modelName(turn.modelID))")
                                     Text("\(EvaluationFormatting.dateTime(milliseconds: turn.startedAtMilliseconds)) · \(turn.timingQuality == .exact ? "exact markers" : "inferred boundaries")")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
@@ -509,7 +509,7 @@ private struct EvaluationRunDetailView: View {
     }
 
     private func sessionDetail(_ session: EvaluationSessionSummary, index: Int) -> String {
-        let models = session.modelIDs.isEmpty ? "Unknown model" : session.modelIDs.joined(separator: ", ")
+        let models = session.modelIDs.isEmpty ? "Unknown model" : session.modelIDs.map(UsageDashboardPresentation.modelName).joined(separator: ", ")
         return "Session \(index + 1) · \(session.activeTurnCount) turns · \(session.eventCount) events · \(models)"
     }
 
