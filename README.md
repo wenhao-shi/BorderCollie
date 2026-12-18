@@ -200,6 +200,7 @@ docs/
   source contracts, normalization, privacy, pricing, and aggregation.
 - [Historical usage dashboard plan](docs/usage-dashboard-plan.md): backend-first
   implementation gates followed by the deferred UI stage.
+- [Roadmap](docs/roadmap.md): planned features and open architecture decisions.
 
 ## Development Notes
 

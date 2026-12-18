@@ -100,6 +100,7 @@
   surface.
 - `docs/usage-dashboard-design.md`: historical accounting and privacy contract.
 - `docs/usage-dashboard-plan.md`: backend-first delivery and validation gates.
+- `docs/roadmap.md`: planned features, their order, and open architecture decisions.
 
 ## Common Commands
 
