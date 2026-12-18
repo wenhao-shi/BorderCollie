@@ -66,8 +66,29 @@ struct LiveQuotaTracker: Identifiable, Sendable {
         )
     )
 
+    /// Polls every minute so a finished background check or a recovery shows up
+    /// soon; `AntigravityUsageRequestGate` starts the CLI at most every five.
+    static let antigravity = LiveQuotaTracker(
+        id: "antigravity",
+        title: "Antigravity",
+        icon: .antigravity,
+        service: AntigravityQuotaService.live,
+        usageLimits: AntigravityUsageLimitDisplay.usageLimits,
+        refreshInterval: .seconds(60),
+        copy: UsageTrackerCopy(
+            querying: "Checking Antigravity usage…",
+            ready: "Refresh to check your current Antigravity usage.",
+            notFoundTitle: "Not signed in to Antigravity",
+            notFoundMessage: "Sign in with the Antigravity CLI (agy), then refresh.",
+            parseErrorTitle: "Antigravity sign-in state could not be read",
+            expiredTitle: "Antigravity sign-in expired",
+            expiredMessage: "Sign in with the Antigravity CLI (agy) again, then refresh.",
+            genericError: "The Antigravity CLI did not return a usable response."
+        )
+    )
+
     /// Product order, matching the menu-bar panel.
-    static let all: [LiveQuotaTracker] = [.codex, .claudeCode]
+    static let all: [LiveQuotaTracker] = [.codex, .claudeCode, .antigravity]
 }
 
 /// Every tracked provider's live quota on one page.
@@ -79,9 +100,11 @@ struct LiveQuotaTracker: Identifiable, Sendable {
 struct LiveQuotaView: View {
     @AppStorage(UsageLimitTrackerPreferenceKey.codex) private var tracksCodex = true
     @AppStorage(UsageLimitTrackerPreferenceKey.claudeCode) private var tracksClaudeCode = true
+    @AppStorage(UsageLimitTrackerPreferenceKey.antigravity) private var tracksAntigravity = true
 
     @StateObject private var codex: UsageTrackerViewModel
     @StateObject private var claudeCode: UsageTrackerViewModel
+    @StateObject private var antigravity: UsageTrackerViewModel
 
     private let runsAutoRefresh: Bool
     private let usesTrackerPreferences: Bool
@@ -90,6 +113,7 @@ struct LiveQuotaView: View {
     init(runsAutoRefresh: Bool = true) {
         _codex = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.codex.service))
         _claudeCode = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.claudeCode.service))
+        _antigravity = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.antigravity.service))
         self.runsAutoRefresh = runsAutoRefresh
         self.usesTrackerPreferences = true
     }
@@ -98,10 +122,12 @@ struct LiveQuotaView: View {
     init(
         codex: UsageTrackerViewModel,
         claudeCode: UsageTrackerViewModel,
+        antigravity: UsageTrackerViewModel,
         runsAutoRefresh: Bool = false
     ) {
         _codex = StateObject(wrappedValue: codex)
         _claudeCode = StateObject(wrappedValue: claudeCode)
+        _antigravity = StateObject(wrappedValue: antigravity)
         self.runsAutoRefresh = runsAutoRefresh
         self.usesTrackerPreferences = false
     }
@@ -115,6 +141,9 @@ struct LiveQuotaView: View {
                     }
                     if showsClaudeCode {
                         trackerSection(.claudeCode, viewModel: claudeCode)
+                    }
+                    if showsAntigravity {
+                        trackerSection(.antigravity, viewModel: antigravity)
                     }
                 }
                 .formStyle(.grouped)
@@ -135,6 +164,7 @@ struct LiveQuotaView: View {
                 Menu {
                     Toggle("Codex", isOn: tracksCodexBinding)
                     Toggle("Claude Code", isOn: tracksClaudeCodeBinding)
+                    Toggle("Antigravity", isOn: tracksAntigravityBinding)
                 } label: {
                     Label("Trackers", systemImage: "line.3.horizontal.decrease")
                 }
@@ -156,23 +186,27 @@ struct LiveQuotaView: View {
                 .keyboardShortcut("r", modifiers: .command)
             }
         }
-        // One loop per provider, so Claude's slower cadence does not drag the
-        // other and a slow provider cannot delay its neighbours' polls.
+        // One loop per provider, so one provider's cadence does not drag the
+        // others and a slow provider cannot delay its neighbours' polls.
         .task(id: showsCodex) {
             await autoRefresh(codex, enabled: showsCodex, every: LiveQuotaTracker.codex.refreshInterval)
         }
         .task(id: showsClaudeCode) {
             await autoRefresh(claudeCode, enabled: showsClaudeCode, every: LiveQuotaTracker.claudeCode.refreshInterval)
         }
+        .task(id: showsAntigravity) {
+            await autoRefresh(antigravity, enabled: showsAntigravity, every: LiveQuotaTracker.antigravity.refreshInterval)
+        }
     }
 
     private var isRefreshing: Bool {
         (showsCodex && codex.isLoading)
             || (showsClaudeCode && claudeCode.isLoading)
+            || (showsAntigravity && antigravity.isLoading)
     }
 
     private var hasEnabledTrackers: Bool {
-        showsCodex || showsClaudeCode
+        showsCodex || showsClaudeCode || showsAntigravity
     }
 
     private var showsCodex: Bool {
@@ -181,6 +215,10 @@ struct LiveQuotaView: View {
 
     private var showsClaudeCode: Bool {
         !usesTrackerPreferences || tracksClaudeCode
+    }
+
+    private var showsAntigravity: Bool {
+        !usesTrackerPreferences || tracksAntigravity
     }
 
     private var tracksCodexBinding: Binding<Bool> {
@@ -197,6 +235,13 @@ struct LiveQuotaView: View {
         )
     }
 
+    private var tracksAntigravityBinding: Binding<Bool> {
+        Binding(
+            get: { showsAntigravity },
+            set: { if usesTrackerPreferences { tracksAntigravity = $0 } }
+        )
+    }
+
     private func refreshAll() {
         if showsCodex {
             codex.refresh()
@@ -204,11 +249,15 @@ struct LiveQuotaView: View {
         if showsClaudeCode {
             claudeCode.refresh()
         }
+        if showsAntigravity {
+            antigravity.refresh()
+        }
     }
 
     private func enableAllTrackers() {
         tracksCodex = true
         tracksClaudeCode = true
+        tracksAntigravity = true
     }
 
     @ViewBuilder
@@ -426,6 +475,10 @@ struct LiveQuotaView_Previews: PreviewProvider {
                 claudeCode: UsageTrackerViewModel(
                     service: LiveQuotaTracker.claudeCode.service,
                     initialQuota: .previewClaudeUsage
+                ),
+                antigravity: UsageTrackerViewModel(
+                    service: LiveQuotaTracker.antigravity.service,
+                    initialQuota: .previewAntigravityUsage
                 )
             )
         }
@@ -444,6 +497,24 @@ private extension SubscriptionQuota {
             tiers: [
                 QuotaTier(name: "five_hour", utilization: 80, resetsAt: "2026-07-03T02:24:00Z"),
                 QuotaTier(name: "seven_day", utilization: 40, resetsAt: "2026-07-07T12:00:00Z"),
+            ],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date().millisecondsSince1970
+        )
+    }
+
+    static var previewAntigravityUsage: SubscriptionQuota {
+        SubscriptionQuota(
+            tool: "antigravity",
+            credentialStatus: .valid,
+            credentialMessage: nil,
+            success: true,
+            tiers: [
+                QuotaTier(name: "seven_day", utilization: 42, resetsAt: "2026-12-23T07:22:51Z"),
+                QuotaTier(name: "five_hour", utilization: 11, resetsAt: "2026-12-18T22:02:47Z"),
+                QuotaTier(name: "seven_day_3p", utilization: 0, resetsAt: nil),
+                QuotaTier(name: "five_hour_3p", utilization: 0, resetsAt: nil),
             ],
             extraUsage: nil,
             error: nil,

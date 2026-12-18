@@ -2,7 +2,7 @@
 
 This document describes the design of BorderCollie's usage tracking feature and
 the standards future trackers should follow. The current implementation tracks
-Codex and Claude Code usage. Future trackers should preserve
+Codex, Claude Code, and Antigravity usage. Future trackers should preserve
 the same user experience and normalized quota model while isolating each agent's
 credential and API details.
 
@@ -32,7 +32,7 @@ The `Live quota` screen defines the product standard for future trackers:
 
 - The sidebar contains a single `Live quota` destination, not one tab per
   tracker. Every tracked provider is a section on that one page, in product
-  order: Codex, Claude Code. Comparing two providers should not cost a
+  order: Codex, Claude Code, Antigravity. Comparing two providers should not cost a
   navigation.
 - Each section keeps its own view model, poll cadence, and failure state. One
   provider being signed out or rate-limited must never blank another. Do not
@@ -72,6 +72,8 @@ The `Live quota` screen defines the product standard for future trackers:
 - Auto refresh runs every 30 seconds by default.
 - Claude Code auto refresh uses a 60-second cadence because its OAuth usage
   endpoint rate-limits more aggressive polling.
+- Antigravity polls every 60 seconds, but a shared gate starts its CLI at most
+  every 5 minutes.
 - Xcode previews must not run live credential or network queries.
 
 The menu-bar companion follows the same usage semantics in a compact format:
@@ -82,8 +84,8 @@ The menu-bar companion follows the same usage semantics in a compact format:
 - The popup queries on open and refreshes every 30 seconds while visible.
 - Claude Code network calls inside that loop are gated to about once every
   60 seconds and back off for at least five minutes after HTTP 429.
-- A compact row is shown for each tracked agent, ordered `Codex`, then
-  `Claude Code`.
+- A compact row is shown for each tracked agent, ordered `Codex`, `Claude Code`,
+  then `Antigravity`.
 - Codex compact format: `5h: 80% | 7d: 90%`.
 - Claude Code compact format: `5h: 52% | 7d: 36% | Fable: 70%`, followed by
   any other model-scoped weekly windows.
@@ -356,6 +358,62 @@ Claude Code is the exception to the default 30-second product cadence:
   header may extend that cooldown; `Retry-After: 0` is ignored.
 - While rate-limited, the gate prefers the last successful quota over a hard
   error so the UI does not flap.
+
+## Current Antigravity Implementation
+
+Antigravity is the one tracker that does not handle a token. It runs the
+provider's own CLI and parses the result:
+
+```text
+agy usage --output-format json
+```
+
+### Sign-In Check
+
+`AntigravitySignInProbe` runs before every launch and reads no secret:
+
+1. The login keychain must be unlocked; otherwise agy could raise a prompt.
+2. A generic password must exist with service `gemini` and account
+   `antigravity-unified` when `~/.gemini/antigravity-unified-session` exists
+   (and `AGY_UNIFIED_LOGIN` does not disable it), else `antigravity`. This is an
+   attributes-only lookup.
+3. Failing that, agy's token file under `~/.gemini/antigravity-cli` must exist.
+
+The item's creation date is part of the cache key, so replacing the login drops
+the cached reading. A switch that updates the item in place is picked up at the
+next 5-minute check.
+
+### CLI Query
+
+- Requires agy 1.5.22 or newer. `agy --version` is cached per binary.
+- Looks for `agy` on `PATH`, then `~/.local/bin`, `/opt/homebrew/bin`, and
+  `/usr/local/bin`.
+- 30-second timeout, 512 KB output cap, null stdin, an empty working directory,
+  and `AGY_CLI_DISABLE_AUTO_UPDATE=true`.
+- The timeout exceeds the 20-second UI deadline on purpose: a slow cold start
+  completes in the background and fills the gate for the next poll.
+
+### Response Mapping
+
+| agy bucket | Tier name | Window label |
+| --- | --- | --- |
+| `gemini-5h` | `five_hour` | `5h` |
+| `gemini-weekly` | `seven_day` | `7d` |
+| `3p-5h` | `five_hour_3p` | `5h · Claude/GPT` |
+| `3p-weekly` | `seven_day_3p` | `7d · Claude/GPT` |
+
+- `remaining_fraction` is remaining; store `(1 - x) * 100` as utilization.
+- A bucket without `remaining_fraction` is unknown, not empty. Skip it.
+- Skip `disabled` buckets: they are unmetered, not unused.
+- `reset_time` is absent for a full pool; a 1970 value also means no reset.
+
+### Refresh And Failure
+
+- `AntigravityUsageRequestGate` reuses a success for 5 minutes, retries a failure
+  after 60 seconds (5 minutes when rate limited), and shares one in-flight query.
+- A failed check keeps showing the last reading for up to 15 minutes.
+- A missing or outdated CLI is rechecked on every poll, since that is cheap.
+- Failure copy is fixed text. agy's output is never shown.
 
 ## Reusable Parts
 
