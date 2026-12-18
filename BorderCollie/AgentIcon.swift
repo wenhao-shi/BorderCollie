@@ -2,9 +2,13 @@ import SwiftUI
 
 /// Brand icon for a tracked agent.
 ///
-/// Codex and Antigravity ship as template images and take the surrounding foreground
-/// style, so they stay legible in both appearances. Claude's icon carries its
-/// own brand fill and renders as authored.
+/// Codex ships as a template image and takes the surrounding foreground style,
+/// so it stays legible in both appearances. Claude and Antigravity carry their
+/// own brand colours and render as authored.
+///
+/// Antigravity's art is the full-colour icon from https://antigravity.google/press,
+/// cropped to the mark. It is a PNG because Google's SVG builds the gradient from
+/// blur filters, which asset-catalog SVG rendering does not reliably support.
 enum AgentIcon: String, Sendable {
     case codex
     case claudeCode
