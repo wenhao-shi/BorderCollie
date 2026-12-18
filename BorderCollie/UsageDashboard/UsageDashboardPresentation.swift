@@ -40,6 +40,15 @@ struct UsageAgentSummary: Identifiable, Equatable {
     var hasPartialPricing: Bool {
         pricedEvents < completeEvents
     }
+
+    /// This agent's part of the figure the header shows for `metric`.
+    func share(of aggregate: UsageAggregate, metric: UsageChartMetric) -> Double {
+        let (part, whole) = switch metric {
+        case .cost: (estimatedCostNanodollars, aggregate.estimatedCostNanodollars)
+        case .tokens: (totalTokens, aggregate.totalTokens)
+        }
+        return whole > 0 ? Double(part) / Double(whole) : 0
+    }
 }
 
 struct UsageDayBreakdown: Identifiable, Equatable {
@@ -71,6 +80,17 @@ struct UsageDayBreakdown: Identifiable, Equatable {
 }
 
 enum UsageDashboardPresentation {
+    /// Antigravity records internal names for a few models. These are the names
+    /// Antigravity itself shows for them; they do not affect pricing.
+    static func modelName(_ modelID: String) -> String {
+        switch modelID {
+        case "gemini-pro-orchestrator-g1-pro": "Orchestrator (Argon)"
+        case "gemini-4-argon-trial": "Gemini 4 Argon (High)"
+        case "gemini-3.8-flash-n": "Gemini 3.8 Flash (Medium)"
+        default: modelID
+        }
+    }
+
     static func agentSummaries(from aggregate: UsageAggregate) -> [UsageAgentSummary] {
         UsageAgent.dashboardOrder.compactMap { agent in
             let rows = aggregate.models.filter { $0.agent == agent }

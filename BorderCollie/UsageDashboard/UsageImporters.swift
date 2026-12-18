@@ -13,6 +13,22 @@ enum UsageSourceLocations {
         return root.appendingPathComponent("sessions")
     }
 
+    /// The desktop app and the CLI keep separate histories in the same format.
+    /// Orca gives each chat its own data folder, and T3 Code one per provider
+    /// instance, so their usage never reaches the default folders.
+    static func antigravityRoots(
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> [URL] {
+        func children(of path: String) -> [URL] {
+            let folder = home.appendingPathComponent(path)
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            return names.sorted().map(folder.appendingPathComponent)
+        }
+
+        return [".gemini/antigravity", ".gemini/antigravity-cli"].map(home.appendingPathComponent)
+            + children(of: "Library/Application Support/orca/agy-sessions")
+            + children(of: ".t3/userdata/providers/antigravity").map { $0.appendingPathComponent("antigravity-acp") }
+    }
 }
 
 private enum JSONLImportEngine {
@@ -25,8 +41,23 @@ private enum JSONLImportEngine {
         guard FileManager.default.fileExists(atPath: root.path) else {
             return ([], [])
         }
-        let urls = try UsageSourceDiscovery.jsonlFiles(below: root)
-        let prepared = try urls.map { url in
+        let prepared = try prepare(
+            agent: agent,
+            urls: UsageSourceDiscovery.jsonlFiles(below: root),
+            checkpoints: checkpoints,
+            importerVersion: importerVersion
+        )
+        let discovered = Set(prepared.map(\.sourceKey))
+        return (prepared, Set(checkpoints.keys).subtracting(discovered))
+    }
+
+    static func prepare(
+        agent: UsageAgent,
+        urls: [URL],
+        checkpoints: [String: UsageImportCheckpoint],
+        importerVersion: Int
+    ) throws -> [PreparedJSONLSource] {
+        try urls.map { url in
             let key = UsageSourceIdentity.sourceKey(agent: agent, url: url)
             return try UsageSourceDiscovery.prepareJSONLSource(
                 agent: agent,
@@ -35,8 +66,6 @@ private enum JSONLImportEngine {
                 importerVersion: importerVersion
             )
         }
-        let discovered = Set(prepared.map(\.sourceKey))
-        return (prepared, Set(checkpoints.keys).subtracting(discovered))
     }
 
     static func checkpoint(
@@ -82,6 +111,8 @@ private struct PendingActiveTurn: Codable, Sendable {
 private struct JSONLImporterState: Codable, Sendable {
     var currentModel: String? = nil
     var pendingTurn: PendingActiveTurn? = nil
+    /// Set only while the latest record is an agent error (Antigravity).
+    var trailingErrorMilliseconds: Int64? = nil
 }
 
 private enum JSONLImporterStateCodec {
@@ -428,6 +459,249 @@ struct CodexUsageImporter: UsageSourceImporter {
             sourceSchemaVersion: "codex-rollout-v1",
             importerVersion: importerVersion
         )
+    }
+}
+
+struct AntigravityUsageImporter: UsageSourceImporter {
+    let agent = UsageAgent.antigravity
+    let importerVersion = 2
+    /// Resolved on every import, because Orca adds a folder per chat.
+    let roots: @Sendable () -> [URL]
+
+    init(roots: @escaping @Sendable () -> [URL] = { UsageSourceLocations.antigravityRoots() }) {
+        self.roots = roots
+    }
+
+    func importBatch(checkpoints: [String: UsageImportCheckpoint]) throws -> UsageImportBatch {
+        var batch = UsageImportBatch(agent: agent)
+        // `removedSourceKeys` stays empty: Orca deletes old chat folders, and that
+        // must not erase usage that was already counted.
+        let sources = try JSONLImportEngine.prepare(
+            agent: agent,
+            urls: roots().flatMap(transcripts(below:)),
+            checkpoints: checkpoints,
+            importerVersion: importerVersion
+        )
+
+        for source in sources {
+            if source.resetRequired { batch.resetSourceKeys.insert(source.sourceKey) }
+            // Orca can move a conversation between folders, so identity comes from
+            // the conversation ID rather than the path.
+            let sessionKey = UsageSourceIdentity.digest(
+                "\(agent.rawValue)|conversation|\(conversationFolder(forTranscript: source.url).lastPathComponent)"
+            )
+            var state = JSONLImporterStateCodec.decode(source.priorHighWatermark)
+            var lookup: AntigravityModelLookup?
+            let read = try JSONLIncrementalReader.read(url: source.url, from: source.startOffset)
+            for record in read.records {
+                do {
+                    let object = try JSONLImportEngine.object(from: record)
+                    var model = object.string("model")
+                    if model == nil, let usage = usage(in: object) {
+                        if lookup == nil {
+                            do {
+                                lookup = try AntigravityModelLookup(databaseURL: databaseURL(forTranscript: source.url))
+                            } catch {
+                                lookup = .empty
+                                batch.issues.append(UsageImportIssue(
+                                    agent: agent,
+                                    sourceKey: source.sourceKey,
+                                    severity: .warning,
+                                    message: "Could not read the conversation database for missing model names: \(error)"
+                                ))
+                            }
+                        }
+                        model = lookup?.model(for: usage)
+                    }
+                    if let model { state.currentModel = model }
+
+                    if let event = try parse(
+                        object: object, model: model, sourceKey: source.sourceKey,
+                        sessionKey: sessionKey, offset: record.byteOffset
+                    ) {
+                        batch.events.append(event)
+                    }
+                    if let turn = try parseTiming(
+                        object: object, sourceKey: source.sourceKey,
+                        sessionKey: sessionKey, offset: record.byteOffset, state: &state
+                    ) {
+                        batch.activeTurns.append(turn)
+                    }
+                } catch {
+                    batch.issues.append(issue(agent: agent, sourceKey: source.sourceKey, offset: record.byteOffset, error: error))
+                }
+            }
+            batch.checkpoints.append(JSONLImportEngine.checkpoint(
+                agent: agent,
+                source: source,
+                nextByteOffset: read.nextByteOffset,
+                highWatermark: JSONLImporterStateCodec.encode(state),
+                importerVersion: importerVersion
+            ))
+        }
+        return batch
+    }
+
+    /// `transcript_full.jsonl` beside each transcript repeats the same calls, so
+    /// the file is named exactly instead of globbing for JSONL.
+    private func transcripts(below root: URL) throws -> [URL] {
+        let brain = root.appendingPathComponent("brain")
+        guard FileManager.default.fileExists(atPath: brain.path) else { return [] }
+        return try FileManager.default
+            .contentsOfDirectory(at: brain, includingPropertiesForKeys: nil)
+            .map { $0.appendingPathComponent(".system_generated/logs/transcript.jsonl") }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+            .sorted { $0.path < $1.path }
+    }
+
+    /// `<root>/brain/<id>/.system_generated/logs/transcript.jsonl` → `<root>/conversations/<id>.db`
+    private func databaseURL(forTranscript url: URL) -> URL {
+        let conversation = conversationFolder(forTranscript: url)
+        return conversation.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("conversations/\(conversation.lastPathComponent).db")
+    }
+
+    private func conversationFolder(forTranscript url: URL) -> URL {
+        url.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    }
+
+    private func usage(in object: [String: Any]) -> AntigravityModelLookup.Usage? {
+        guard let input = object.int64("input_tokens"),
+              let cacheRead = object.int64("cache_read_tokens"),
+              let output = object.int64("output_tokens")
+        else { return nil }
+        return AntigravityModelLookup.Usage(input: input, cacheRead: cacheRead, output: output)
+    }
+
+    /// Any record with token counts is a model call: responses, and the
+    /// `CHECKPOINT` calls that compact a long conversation.
+    private func parse(
+        object: [String: Any],
+        model: String?,
+        sourceKey: String,
+        sessionKey: String,
+        offset: Int64
+    ) throws -> UsageEvent? {
+        let input = object.int64("input_tokens")
+        let cacheRead = object.int64("cache_read_tokens")
+        let output = object.int64("output_tokens")
+        guard input != nil || cacheRead != nil || output != nil else { return nil }
+
+        let rawModel = model ?? "unknown"
+        let authority = authority(for: rawModel)
+        let timestamp = try createdAtMilliseconds(object)
+        let step = object.int64("step_index").map(String.init) ?? "offset:\(offset)"
+        return try UsageEvent.normalized(
+            agent: agent,
+            pricingAuthority: authority,
+            rawProviderID: nil,
+            rawModelID: rawModel,
+            canonicalModelID: UsageModelCatalog.canonicalModelID(
+                authority: authority,
+                rawModelID: rawModel,
+                occurredAtMilliseconds: timestamp
+            ),
+            occurredAtMilliseconds: timestamp,
+            inputTokens: input,
+            // Antigravity reports no cache-write count. Gemini has no separate
+            // write class (those tokens are already in `input_tokens`), so it is
+            // zero there; for any other model it is unknown.
+            cacheWriteTokens: authority == .google ? 0 : nil,
+            cacheReadTokens: cacheRead,
+            outputTokens: output,
+            sourceTotalTokens: nil,
+            sourceKey: sourceKey,
+            sessionKey: sessionKey,
+            sourceID: UsageSourceIdentity.eventID("\(sessionKey)|\(step)"),
+            sourceSchemaVersion: "antigravity-transcript-v1",
+            importerVersion: importerVersion
+        )
+    }
+
+    /// A turn runs from the user's message to the first response that calls no
+    /// tool, or that was cancelled, or to an error the agent did not recover from
+    /// before the next message. `created_at` marks when a step *starts*, so
+    /// the time spent writing the final response is not included.
+    private func parseTiming(
+        object: [String: Any],
+        sourceKey: String,
+        sessionKey: String,
+        offset: Int64,
+        state: inout JSONLImporterState
+    ) throws -> UsageActiveTurn? {
+        let trailingError = state.trailingErrorMilliseconds
+        state.trailingErrorMilliseconds = nil
+
+        if object.string("type") == "ERROR_MESSAGE" {
+            state.trailingErrorMilliseconds = try createdAtMilliseconds(object)
+            return nil
+        }
+
+        if object.string("type") == "USER_INPUT" {
+            var failedTurn: UsageActiveTurn?
+            if let pending = state.pendingTurn {
+                // Without an error this is a message sent while the agent works.
+                guard let trailingError else { return nil }
+                failedTurn = try turn(pending, endedAt: trailingError, sourceKey: sourceKey, sessionKey: sessionKey, model: state.currentModel)
+            }
+            let step = object.int64("step_index").map(String.init) ?? "offset:\(offset)"
+            state.pendingTurn = PendingActiveTurn(
+                sourceID: UsageSourceIdentity.eventID("\(sessionKey)|turn|\(step)"),
+                startedAtMilliseconds: try createdAtMilliseconds(object)
+            )
+            return failedTurn
+        }
+
+        guard object.string("type") == "PLANNER_RESPONSE",
+              (object.array("tool_calls") ?? []).isEmpty || object.string("status") == "CANCELED",
+              let pending = state.pendingTurn
+        else { return nil }
+
+        let endedAt = try createdAtMilliseconds(object)
+        state.pendingTurn = nil
+        return try turn(pending, endedAt: endedAt, sourceKey: sourceKey, sessionKey: sessionKey, model: state.currentModel)
+    }
+
+    private func turn(
+        _ pending: PendingActiveTurn,
+        endedAt: Int64,
+        sourceKey: String,
+        sessionKey: String,
+        model: String?
+    ) throws -> UsageActiveTurn {
+        let rawModel = model ?? "unknown"
+        let authority = authority(for: rawModel)
+        return try UsageActiveTurn.normalized(
+            agent: agent,
+            sessionKey: sessionKey,
+            pricingAuthority: authority,
+            rawModelID: rawModel,
+            canonicalModelID: UsageModelCatalog.canonicalModelID(
+                authority: authority,
+                rawModelID: rawModel,
+                occurredAtMilliseconds: pending.startedAtMilliseconds
+            ),
+            startedAtMilliseconds: pending.startedAtMilliseconds,
+            endedAtMilliseconds: endedAt,
+            timingQuality: .inferred,
+            sourceKey: sourceKey,
+            sourceID: pending.sourceID,
+            importerVersion: importerVersion
+        )
+    }
+
+    private func authority(for model: String) -> PricingAuthority {
+        if model.hasPrefix("gemini-") { return .google }
+        if model.hasPrefix("claude-") { return .anthropic }
+        if model.hasPrefix("gpt-") { return .openAI }
+        return .unknown
+    }
+
+    private func createdAtMilliseconds(_ object: [String: Any]) throws -> Int64 {
+        guard let value = object.string("created_at") else {
+            throw UsageImportSupportError.invalidTimestamp("missing")
+        }
+        return try UsageTimestampParser.milliseconds(from: value)
     }
 }
 

@@ -128,7 +128,7 @@ struct UsageBreakdownTable: View {
             unsorted = aggregate.models.filter { $0.totalTokens > 0 }.map { item in
                 Row(
                     id: item.id,
-                    title: item.modelID,
+                    title: UsageDashboardPresentation.modelName(item.modelID),
                     agent: item.agent,
                     inputTokens: item.inputTokens,
                     cacheWriteTokens: item.cacheWriteTokens,

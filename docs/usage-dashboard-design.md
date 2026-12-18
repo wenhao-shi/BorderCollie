@@ -5,8 +5,8 @@ Evaluation Runs adds session/time scoping and active-time accounting. Non-launch
 compile verification and the automated test suites pass, while interactive
 screenshot QA remains pending.
 
-This document defines a local historical usage dashboard for Claude Code
-and Codex. It is intentionally separate from the existing
+This document defines a local historical usage dashboard for Claude Code,
+Codex, and Antigravity. It is intentionally separate from the existing
 subscription-quota trackers described in `docs/tracker_design.md`.
 
 The dashboard answers a different question from the quota views:
@@ -22,7 +22,7 @@ rows on upgrade.
 
 ## Product Decisions
 
-- Track exactly two agents: Claude Code and Codex.
+- Track exactly three agents: Claude Code, Codex, and Antigravity.
 - Add one aggregate `Usage` destination to the existing sidebar-detail window.
 - Keep the existing provider quota destinations and menu-bar quota surface.
 - Use local histories as the usage source; do not query billing APIs for
@@ -59,7 +59,7 @@ rows on upgrade.
 ## Non-Goals
 
 - Replacing the existing subscription-quota pages or menu-bar rows.
-- Reporting the user's actual Claude or ChatGPT subscription cost.
+- Reporting the user's actual Claude, ChatGPT, or Google subscription cost.
 - Estimating the monetary value of subscription-plan limits.
 - Including Cursor historical usage.
 - Storing conversation content or providing transcript search.
@@ -100,7 +100,7 @@ output share = out / total
 - Output share is unavailable when `total` is zero.
 - Both values use the same active date and agent filters as the chart.
 - A cache write is not a hit; it stays in the denominator but not the numerator.
-- Output has no cache-hit metric because none of the four sources reports an
+- Output has no cache-hit metric because none of the sources reports an
   output-cache token class.
 
 ### Reasoning Tokens
@@ -196,6 +196,54 @@ timestamp alone is insufficient.
 
 Pricing authority is always `openai`.
 
+### Antigravity
+
+Each data folder holds `brain/<id>/.system_generated/logs/transcript.jsonl`.
+Apps that launch `agy` give it their own data folder, so all of these are read:
+
+| Data folder | Owner |
+| --- | --- |
+| `~/.gemini/antigravity`, `~/.gemini/antigravity-cli` | desktop app, CLI |
+| `~/Library/Application Support/orca/agy-sessions/*` | Orca, one per chat |
+| `~/.t3/userdata/providers/antigravity/*/antigravity-acp` | T3 Code, one per provider instance |
+
+Usage from every Google account on this Mac is combined; transcripts do not name
+the account.
+
+`transcript_full.jsonl` beside it repeats the same calls; never read both.
+
+Every record with token counts is one model call, whatever its `type`. Besides
+`PLANNER_RESPONSE`, `CHECKPOINT` records are real calls that compact a long
+conversation. Identity is the conversation ID plus `step_index`, not the path,
+because Orca can move a conversation between folders.
+
+| Normalized field | Antigravity field |
+| --- | --- |
+| `in` | `input_tokens` (already excludes cache reads) |
+| `cache-write` | not reported; see below |
+| `cache-read` | `cache_read_tokens` |
+| `out` | `output_tokens` (already includes thinking) |
+
+Cache writes are `0` for Gemini models, which had no separately billed write
+class: newly cached tokens are already inside `input_tokens`, so the total is
+right. For any other model the bucket is `nil`, so Claude usage through
+Antigravity is partial.
+
+Transcripts written on 2026-11-18 and earlier often lack `model`. The importer
+recovers it from `<root>/conversations/<id>.db`, table `gen_metadata`, an
+undocumented protobuf, by matching the exact (input, cache-read, output) counts
+and only when all matching calls agree on one model. Otherwise the model is
+`unknown`; it is never carried over from a neighbouring call. `CHECKPOINT` calls
+are absent from that table, so they stay unknown and partial.
+
+Open that database read-only, and with `immutable=1` when it has no `-wal` or
+`-shm` file: a plain read-only open would create them in Antigravity's folder.
+
+Pricing authority follows the model ID prefix: `gemini-`, `claude-`, or `gpt-`.
+
+Orca deletes the folders of old chats. A missing transcript therefore never
+removes usage that was already indexed.
+
 ## Evaluation Runs
 
 The `Evaluations` destination scopes the historical event store to one model
@@ -229,6 +277,10 @@ The source boundary quality is explicit:
 | --- | --- | --- | --- |
 | Codex | `event_msg.task_started` | `event_msg.task_complete` | exact |
 | Claude Code | human `user` message timestamp | terminal assistant message whose `stop_reason` is not `tool_use` | inferred |
+| Antigravity | `USER_INPUT` | first `PLANNER_RESPONSE` without tool calls or with status `CANCELED`; or an `ERROR_MESSAGE` directly followed by the next `USER_INPUT` | inferred |
+
+Antigravity's `created_at` is when a step starts, so its turns omit the time
+spent writing the final response.
 
 Synthetic tool-result/user records do not open a new human turn. An unfinished
 turn is kept in the incremental checkpoint state but contributes no duration
@@ -387,8 +439,20 @@ Current request-level modifiers:
 - Claude Haiku 5.5: prompts over 100K tokens (input + cache writes + cache
   reads) pay 5x on every bucket, output included. Other Claude 4.6+ models are
   priced flat across the 1M window.
+- Gemini 4 and Helium rules end on 2027-01-12, when Google starts billing cache
+  writes at 1.25x input. Antigravity does not report writes, so later usage is
+  unpriced rather than understated. Extend the rules only with a source for the
+  write count.
+- `gemini-4-carbon` and `gemini-4-argon` are unpriced before 2026-12-01: Google
+  gives no cached-input price for their introductory period.
+- Antigravity-only IDs (`gemini-pro-orchestrator-*`, `gemini-4-argon-trial`,
+  `gemini-3.8-flash-n`) have no confirmed public price and stay unpriced. The UI
+  shows the names Antigravity gives them (`UsageDashboardPresentation.modelName`);
+  the stored IDs are unchanged.
+- Codex does not report cache-write duration; OpenAI writes use the 30-minute
+  rate, not the 12-hour one.
 - Cache-read rates are not always 0.1x input: Fable/Mythos 5.1 and 5.2 are
-  0.025x, Opus 5.5 and Sonnet 5.5 are 0.05x. Copy each rate from the pricing
+  0.025x; Opus 5.5, Sonnet 5.5, GPT-6.1 and later, and Gemini 4 are 0.05x. Copy each rate from the pricing
   table rather than deriving it.
 
 ### Effective-Dated Catalog
@@ -409,6 +473,9 @@ overwrite the source-reported cost or raw model ID.
 
 Official references used for the initial catalog design:
 
+- [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
+- [Gemini API pricing](https://aistudio.google.com/docs/pricing) and
+  [changelog](https://aistudio.google.com/docs/changelog)
 - [OpenAI GPT-6 Astra model pricing](https://developers.openai.com/api/docs/models/gpt-6-astra)
 - [OpenAI GPT-5.6 Sol model pricing](https://developers.openai.com/api/docs/models/gpt-5.6-sol)
 - [OpenAI GPT-5.6 Terra model pricing](https://developers.openai.com/api/docs/models/gpt-5.6-terra)
@@ -497,11 +564,15 @@ thing it changes. Do not add a fourth control altitude.
      item. The icon takes its `.fill` variant while a filter is active.
    - Manual Refresh action.
 2. Header summary
-   - Estimated API-equivalent token cost, sentence-case label, SF Pro at a
+   - Follows the chart's `Cost` / `Tokens` picker: estimated API-equivalent
+     token cost, or total tokens. The per-agent values, bars, and shares switch
+     with it, so the header never shows one metric beside a chart of the other.
+   - Sentence-case label, SF Pro at a
      regular weight (`Font.heroValue`). Not SF Rounded, not all-caps.
    - Exact visible date interval.
    - Pricing/coverage annotation, plus an `info.circle` beside the figure
-     carrying the unpriced-event explanation where the figure is.
+     explaining what it leaves out: unpriced events for cost, partial events
+     for tokens.
 3. Hourly/daily chart
    - `Cost` / `Tokens` segmented picker.
    - Use local-hour buckets over an exact rolling 24-hour interval for `24h`;
@@ -574,7 +645,8 @@ spacing value, and metric font comes from `UsageDesign`, and every metric is a
 ### State Ownership
 
 - Date range, chart metric, breakdown mode, and enabled-agent filters are
-  window-scoped UI state. Use `@SceneStorage` where practical.
+  window-scoped UI state. Use `@SceneStorage` where practical. Persist the
+  *hidden* agents, not the enabled ones, so a newly supported agent is visible.
 - Imported events, checkpoints, and the pricing catalog are app-wide persisted
   state owned by an actor-isolated store.
 - Import/aggregation lifecycle belongs to a dashboard model owned by the Usage
@@ -583,7 +655,7 @@ spacing value, and metric font comes from `UsageDesign`, and every metric is a
 
 ### Empty And Partial States
 
-- No source histories: explain which four local agents are searched and offer
+- No source histories: explain which local agents are searched and offer
   Refresh.
 - Some agents absent: render available agents and identify absent sources.
 - Partial records: omit them from complete totals and state the excluded count.
@@ -619,7 +691,7 @@ BorderCollie/UsageDashboard/
 The shared visual scale lives one level up, at `BorderCollie/UsageDesign.swift`,
 because the menu-bar and tracker surfaces draw from it too.
 
-`UsageSourceImporter` is justified because it has four real implementations.
+`UsageSourceImporter` is justified because it has several real implementations.
 Do not introduce separate factories, repositories, or provider interfaces
 unless a second implementation requires the boundary.
 
@@ -660,7 +732,7 @@ Each implementation and migration must preserve:
 
 The design is implemented only when:
 
-- all four importers pass synthetic parser and deduplication fixtures;
+- all importers pass synthetic parser and deduplication fixtures;
 - aggregate totals reconcile with independently calculated fixture totals;
 - each complete event satisfies the accounting invariant;
 - price boundary dates select the correct effective rule;

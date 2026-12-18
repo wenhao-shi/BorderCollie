@@ -83,30 +83,32 @@ struct UsageDailyChart: View {
         .chartXSelection(value: $rawSelectedDate)
         .chartXScale(domain: aggregate.interval.start...chartEnd)
         .chartYScale(domain: 0...UsageChartCurve.yDomainMaximum(curves: curves))
+        // Semantic colours by name: inside a chart, `.secondary` and friends are
+        // shades of the chart's tint, which painted the axes blue.
         .chartXAxis {
             if range == .oneDay {
                 AxisMarks(values: .automatic(desiredCount: 5)) {
-                    AxisTick().foregroundStyle(.tertiary)
+                    AxisTick().foregroundStyle(Color(nsColor: .tertiaryLabelColor))
                     AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .abbreviated)))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                 }
             } else {
                 AxisMarks(values: .automatic(desiredCount: 3)) {
-                    AxisTick().foregroundStyle(.tertiary)
+                    AxisTick().foregroundStyle(Color(nsColor: .tertiaryLabelColor))
                     AxisValueLabel(format: .dateTime.month(.abbreviated).day())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                 }
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading) { value in
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine().foregroundStyle(Color(nsColor: .separatorColor))
                 AxisValueLabel {
                     if let amount = value.as(Double.self) {
                         Text(axisLabel(amount))
                     }
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
             }
         }
         .frame(minHeight: 290)

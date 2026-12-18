@@ -5,9 +5,9 @@ struct UsageDashboardView: View {
     @SceneStorage("usageDashboard.range") private var rangeRawValue = UsageDateRange.sevenDays.rawValue
     @SceneStorage("usageDashboard.chartMetric") private var chartMetricRawValue = UsageChartMetric.cost.rawValue
     @SceneStorage("usageDashboard.breakdown") private var breakdownRawValue = UsageBreakdownMode.model.rawValue
-    @SceneStorage("usageDashboard.agents") private var enabledAgentRawValue = UsageAgent.allCases
-        .map(\.rawValue)
-        .joined(separator: ",")
+    /// Stores the *hidden* agents, so an agent added in an update starts visible
+    /// in windows that already saved a filter.
+    @SceneStorage("usageDashboard.hiddenAgents") private var hiddenAgentRawValue = ""
 
     @State private var showsImportIssues = false
 
@@ -76,7 +76,7 @@ struct UsageDashboardView: View {
         .onChange(of: rangeRawValue) {
             reloadForFilterChange()
         }
-        .onChange(of: enabledAgentRawValue) {
+        .onChange(of: hiddenAgentRawValue) {
             reloadForFilterChange()
         }
     }
@@ -90,14 +90,14 @@ struct UsageDashboardView: View {
 
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .top, spacing: UsageDesign.Spacing.section + UsageDesign.Spacing.small) {
-                        UsageCostSummary(aggregate: aggregate)
+                        UsageSummary(aggregate: aggregate, metric: chartMetricBinding.wrappedValue)
                             .frame(width: 310)
                         dailyChart(aggregate)
                             .frame(minWidth: 470)
                     }
 
                     VStack(alignment: .leading, spacing: UsageDesign.Spacing.section) {
-                        UsageCostSummary(aggregate: aggregate)
+                        UsageSummary(aggregate: aggregate, metric: chartMetricBinding.wrappedValue)
                         dailyChart(aggregate)
                     }
                 }
@@ -108,7 +108,7 @@ struct UsageDashboardView: View {
                     ContentUnavailableView(
                         "No usage in this period",
                         systemImage: "chart.xyaxis.line",
-                        description: Text("BorderCollie searched local Claude Code and Codex histories. Try another period or refresh the index.")
+                        description: Text("BorderCollie searched local Claude Code, Codex, and Antigravity histories. Try another period or refresh the index.")
                     )
                     .frame(maxWidth: .infinity, minHeight: 220)
                 } else {
@@ -194,7 +194,7 @@ struct UsageDashboardView: View {
             ContentUnavailableView(
                 "No usage loaded",
                 systemImage: "chart.xyaxis.line",
-                description: Text("Refresh to index local Claude Code and Codex histories.")
+                description: Text("Refresh to index local Claude Code, Codex, and Antigravity histories.")
             )
         }
     }
@@ -300,7 +300,8 @@ struct UsageDashboardView: View {
     }
 
     private var enabledAgents: Set<UsageAgent> {
-        Set(enabledAgentRawValue.split(separator: ",").compactMap { UsageAgent(rawValue: String($0)) })
+        let hidden = hiddenAgentRawValue.split(separator: ",").compactMap { UsageAgent(rawValue: String($0)) }
+        return Set(UsageAgent.allCases).subtracting(hidden)
     }
 
     private var chartMetricBinding: Binding<UsageChartMetric> {
@@ -321,7 +322,7 @@ struct UsageDashboardView: View {
         Binding(
             get: { enabledAgents },
             set: { agents in
-                enabledAgentRawValue = agents
+                hiddenAgentRawValue = Set(UsageAgent.allCases).subtracting(agents)
                     .sorted { $0.rawValue < $1.rawValue }
                     .map(\.rawValue)
                     .joined(separator: ",")
@@ -337,8 +338,11 @@ struct UsageDashboardView: View {
     }
 }
 
-private struct UsageCostSummary: View {
+/// The period's headline figure and its split by agent, for whichever metric the
+/// chart beside it is showing.
+struct UsageSummary: View {
     let aggregate: UsageAggregate
+    let metric: UsageChartMetric
 
     var body: some View {
         VStack(alignment: .leading, spacing: UsageDesign.Spacing.large) {
@@ -346,23 +350,22 @@ private struct UsageCostSummary: View {
                 // Sentence case and SF Pro at a regular weight: all-caps labels
                 // and SF Rounded are iOS-widget vernacular, and neither appears
                 // in macOS system UI.
-                Text("Estimated API-equivalent token cost")
+                Text(metric == .cost ? "Estimated API-equivalent token cost" : "Total tokens")
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
                 HStack(alignment: .firstTextBaseline, spacing: UsageDesign.Spacing.small) {
-                    Text(costText)
+                    Text(heroText)
                         .font(.heroValue)
                         .contentTransition(.numericText())
-                        .animation(.smooth(duration: 0.32), value: aggregate.estimatedCostNanodollars)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
 
-                    if aggregate.coverage.unpricedCompleteEvents > 0 {
+                    if let exclusionExplanation {
                         Image(systemName: "info.circle")
                             .foregroundStyle(.secondary)
-                            .help(unpricedExplanation)
-                            .accessibilityLabel(unpricedExplanation)
+                            .help(exclusionExplanation)
+                            .accessibilityLabel(exclusionExplanation)
                     }
                 }
 
@@ -374,7 +377,7 @@ private struct UsageCostSummary: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
 
-                Text("Token-only estimate at public API rates")
+                Text(metric == .cost ? "Token-only estimate at public API rates" : "Input, cache, and output tokens")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -385,59 +388,73 @@ private struct UsageCostSummary: View {
                         UsageAgentIconView(agent: summary.agent, size: 17)
                         Text(summary.agent.displayName)
                         Spacer()
-                        Text(summaryCostText(summary))
+                        Text(metric == .cost ? costText(summary) : tokenText(summary))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                     }
-                    if summary.pricedEvents > 0 {
-                        ProgressView(value: costShare(summary))
+                    if metric == .tokens || summary.pricedEvents > 0 {
+                        ProgressView(value: summary.share(of: aggregate, metric: metric))
                             .progressViewStyle(.linear)
                             .tint(summary.agent.chartColor)
-                        Text("\(shareText(summary)) of priced cost · \(UsageDashboardFormatting.tokens(summary.totalTokens)) tokens")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("No verified public price · \(UsageDashboardFormatting.tokens(summary.totalTokens)) tokens")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                     }
+                    Text(detailText(summary))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
         .animation(.smooth(duration: 0.32), value: summaries)
+        .animation(.smooth(duration: 0.32), value: metric)
     }
 
     /// The asterisk in the figure explained where the figure is, rather than in
     /// the footer at the bottom of the screen.
-    private var unpricedExplanation: String {
-        let count = aggregate.coverage.unpricedCompleteEvents
-        return "\(count) complete event\(count == 1 ? " has" : "s have") no verified public price. Token totals include them; this cost does not."
+    private var exclusionExplanation: String? {
+        switch metric {
+        case .cost:
+            let count = aggregate.coverage.unpricedCompleteEvents
+            guard count > 0 else { return nil }
+            return "\(count) complete event\(count == 1 ? " has" : "s have") no verified public price. Token totals include them; this cost does not."
+        case .tokens:
+            let count = aggregate.coverage.partialEvents
+            guard count > 0 else { return nil }
+            return "\(count) event\(count == 1 ? " is" : "s are") missing a token count, so this total leaves \(count == 1 ? "it" : "them") out."
+        }
     }
 
     private var summaries: [UsageAgentSummary] {
         UsageDashboardPresentation.agentSummaries(from: aggregate)
     }
 
-    private var costText: String {
-        UsageDashboardFormatting.currency(nanodollars: aggregate.estimatedCostNanodollars)
-            + (aggregate.coverage.unpricedCompleteEvents > 0 ? "*" : "")
+    private var heroText: String {
+        let value = switch metric {
+        case .cost: UsageDashboardFormatting.currency(nanodollars: aggregate.estimatedCostNanodollars)
+        case .tokens: UsageDashboardFormatting.tokens(aggregate.totalTokens)
+        }
+        return value + (exclusionExplanation == nil ? "" : "*")
     }
 
-    private func costShare(_ summary: UsageAgentSummary) -> Double {
-        guard aggregate.estimatedCostNanodollars > 0 else { return 0 }
-        return Double(summary.estimatedCostNanodollars) / Double(aggregate.estimatedCostNanodollars)
-    }
-
-    private func summaryCostText(_ summary: UsageAgentSummary) -> String {
+    private func costText(_ summary: UsageAgentSummary) -> String {
         guard summary.pricedEvents > 0 else { return "Unpriced" }
         return UsageDashboardFormatting.currency(nanodollars: summary.estimatedCostNanodollars)
             + (summary.hasPartialPricing ? "*" : "")
     }
 
-    private func shareText(_ summary: UsageAgentSummary) -> String {
-        guard aggregate.estimatedCostNanodollars > 0 else { return "—" }
-        return UsageDashboardFormatting.percent(costShare(summary))
+    private func tokenText(_ summary: UsageAgentSummary) -> String {
+        UsageDashboardFormatting.tokens(summary.totalTokens)
+    }
+
+    private func detailText(_ summary: UsageAgentSummary) -> String {
+        let share = UsageDashboardFormatting.percent(summary.share(of: aggregate, metric: metric))
+        switch metric {
+        case .cost where summary.pricedEvents == 0:
+            return "No verified public price · \(tokenText(summary)) tokens"
+        case .cost:
+            return "\(share) of priced cost · \(tokenText(summary)) tokens"
+        case .tokens:
+            return "\(share) of tokens · \(costText(summary))"
+        }
     }
 }
 
@@ -451,6 +468,7 @@ private enum UsageDashboardPreviewData {
         let values: [UsageAgent: [Int64]] = [
             .claudeCode: [12_000_000, 18_000_000, 9_000_000, 22_000_000, 31_000_000, 26_000_000, 48_000_000],
             .codex: [7_000_000, 11_000_000, 15_000_000, 13_000_000, 19_000_000, 38_000_000, 29_000_000],
+            .antigravity: [3_000_000, 5_000_000, 4_000_000, 9_000_000, 8_000_000, 14_000_000, 11_000_000],
         ]
         var daily: [UsageDailyPoint] = []
         var models: [UsageModelBreakdown] = []
@@ -531,6 +549,7 @@ private enum UsageDashboardPreviewData {
         switch agent {
         case .claudeCode: "claude-sonnet-5"
         case .codex: "gpt-5.6-sol"
+        case .antigravity: "gemini-4-neon"
         }
     }
 }

@@ -71,7 +71,9 @@
 - `BorderCollie/UsageDashboard/UsageAnalyticsStore.swift`: actor-isolated local
   SQLite schema, transactions, checkpoints, and range reads.
 - `BorderCollie/UsageDashboard/UsageImporters.swift`: incremental Claude Code,
-  and Codex history importers.
+  Codex, and Antigravity history importers.
+- `BorderCollie/UsageDashboard/AntigravityModelLookup.swift`: read-only recovery
+  of model names missing from older Antigravity transcripts.
 - `BorderCollie/UsageDashboard/UsagePricing.swift`: model aliases and
   effective-dated official token pricing.
 - `BorderCollie/UsageDashboard/UsageAnalyticsBackend.swift`: import, repricing,
@@ -192,8 +194,8 @@ are prepared for the app UI to launch.
 ## Historical Usage Backend Standard
 
 - Keep historical analytics separate from `SubscriptionQuota` and quota polling.
-- Track Claude Code and Codex only; Cursor, OpenCode, and Pi are not
-  historical sources. Schema v4 purges any stored OpenCode/Pi rows.
+- Track Claude Code, Codex, and Antigravity only; Cursor, OpenCode, and Pi are
+  not historical sources. Schema v4 purges any stored OpenCode/Pi rows.
 - Preserve disjoint `in`, `cache-write`, `cache-read`, and `out` buckets;
   reasoning is a subset of `out`.
 - Store partial events but exclude them from complete-token and cost totals.
@@ -212,8 +214,9 @@ are prepared for the app UI to launch.
   session key; they do not include subscription-quota utilization.
 - Active time spans human submission through terminal agent completion,
   including tools and waits but excluding the following human idle gap.
-- Codex timing is exact from explicit source markers; Claude Code
-  timing is inferred from message boundaries and must stay labeled as inferred.
+- Codex timing is exact from explicit source markers; Claude Code and
+  Antigravity timing is inferred from message boundaries and must stay labeled
+  as inferred.
 - Merge overlapping intervals within each session before adding Agent time;
   union all selected-session intervals for Effective wall time.
 - Read `docs/usage-dashboard-design.md` before changing import, pricing, or
