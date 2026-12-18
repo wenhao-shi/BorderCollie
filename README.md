@@ -1,8 +1,8 @@
 # BorderCollie
 
 BorderCollie is a native macOS SwiftUI app for monitoring coding-agent usage
-limits from one local desktop surface. It currently tracks Codex and
-Claude Code, showing consumed usage in the main window and a compact menu-bar
+limits from one local desktop surface. It currently tracks Codex,
+Claude Code, and Antigravity, showing consumed usage in the main window and a compact menu-bar
 popup.
 
 The app is local-first by design. Provider credentials are read from
@@ -11,7 +11,7 @@ layers, and never passed into SwiftUI views.
 
 ## Features
 
-- Native macOS app with a sidebar for Codex and Claude Code trackers.
+- Native macOS app with live quota for Codex, Claude Code, and Antigravity.
 - Agent brand icons in the sidebar, main window, and menu-bar popup.
 - Automatic Claude Code OAuth token refresh, so a stale access token recovers
   without re-running the CLI.
@@ -65,6 +65,13 @@ windows. The menu-bar compact format is:
 ```text
 5h: 52% | 7d: 36% | Fable: 70%
 ```
+
+### Antigravity
+
+Antigravity usage comes from the Antigravity CLI (`agy usage`), version 1.5.22 or
+newer. BorderCollie checks that a login exists but never reads it. Gemini and
+Claude/GPT are separate quota pools; the menu bar shows the second one only after
+it has been used. The CLI runs at most once every five minutes.
 
 ## Architecture
 

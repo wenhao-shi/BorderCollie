@@ -64,6 +64,17 @@ struct MenuBarUsageAgent: Identifiable, Sendable {
             usageLimits: ClaudeUsageLimitDisplay.usageLimits
         )
     }
+
+    static func antigravity(service: any UsageTrackingService = AntigravityQuotaService.live) -> MenuBarUsageAgent {
+        MenuBarUsageAgent(
+            id: "antigravity",
+            title: "Antigravity",
+            icon: .antigravity,
+            service: service,
+            compactSummary: AntigravityUsageLimitDisplay.compactSummary,
+            usageLimits: AntigravityUsageLimitDisplay.menuBarLimits
+        )
+    }
 }
 
 @MainActor
@@ -78,6 +89,7 @@ final class MenuBarUsageViewModel: ObservableObject {
         agents: [MenuBarUsageAgent] = [
             .codex(),
             .claudeCode(),
+            .antigravity(),
         ],
         initialRows: [MenuBarUsageRow]? = nil
     ) {
@@ -210,10 +222,12 @@ extension MenuBarUsageViewModel {
             agents: [
                 .codex(service: StaticUsageTrackingService(toolID: "codex", quota: .previewMenuBarCodexUsage)),
                 .claudeCode(service: StaticUsageTrackingService(toolID: "claude_code", quota: .previewMenuBarClaudeUsage)),
+                .antigravity(service: StaticUsageTrackingService(toolID: "antigravity", quota: .previewMenuBarAntigravityUsage)),
             ],
             initialRows: [
                 previewRow(id: "codex", title: "Codex", icon: .codex, quota: .previewMenuBarCodexUsage, limits: CodexUsageLimitDisplay.usageLimits),
                 previewRow(id: "claude_code", title: "Claude Code", icon: .claudeCode, quota: .previewMenuBarClaudeUsage, limits: ClaudeUsageLimitDisplay.usageLimits),
+                previewRow(id: "antigravity", title: "Antigravity", icon: .antigravity, quota: .previewMenuBarAntigravityUsage, limits: AntigravityUsageLimitDisplay.menuBarLimits),
             ]
         )
     }
@@ -251,6 +265,22 @@ private extension SubscriptionQuota {
             tiers: [
                 QuotaTier(name: "five_hour", utilization: 20, resetsAt: previewResetsAt(inHours: 3.4)),
                 QuotaTier(name: "seven_day", utilization: 10, resetsAt: previewResetsAt(inHours: 86)),
+            ],
+            extraUsage: nil,
+            error: nil,
+            queriedAt: Date().millisecondsSince1970
+        )
+    }
+
+    static var previewMenuBarAntigravityUsage: SubscriptionQuota {
+        SubscriptionQuota(
+            tool: "antigravity",
+            credentialStatus: .valid,
+            credentialMessage: nil,
+            success: true,
+            tiers: [
+                QuotaTier(name: "five_hour", utilization: 11, resetsAt: previewResetsAt(inHours: 4.6)),
+                QuotaTier(name: "seven_day", utilization: 42, resetsAt: previewResetsAt(inHours: 110)),
             ],
             extraUsage: nil,
             error: nil,

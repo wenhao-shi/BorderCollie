@@ -78,6 +78,7 @@ Rows are ordered by product priority:
 
 1. Codex
 2. Claude Code
+3. Antigravity
 
 ## Compact Text Contract
 
@@ -96,6 +97,14 @@ follow when the API reports them):
 5h: 52% | 7d: 36% | Fable: 70%
 ```
 
+Antigravity shows its Gemini pool. Another pool follows only once it has been
+used:
+
+```text
+5h: 89% | 7d: 58%
+5h: 89% | 7d: 58% | 5h · Claude/GPT: 100% | 7d · Claude/GPT: 95%
+```
+
 Percentages are usage remaining. Provider-reported used percentage remains in
 `QuotaTier.utilization`; compact display code clamps it to `0...100`, derives
 remaining as `100 - used`, and rounds it to a whole percentage.
@@ -110,7 +119,8 @@ while visible.
 Claude Code is still included in that 30-second loop, but its OAuth usage
 client reuses a process-wide cached response for at least 60 seconds and
 backs off for at least five minutes after HTTP 429. Codex continues
-to query on the normal 30-second cadence.
+to query on the normal 30-second cadence. Antigravity answers from a shared
+cache and starts its CLI at most every five minutes.
 
 `MenuBarUsageViewModel` owns menu-bar refresh behavior:
 

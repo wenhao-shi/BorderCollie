@@ -2,12 +2,13 @@ import SwiftUI
 
 /// Brand icon for a tracked agent.
 ///
-/// Codex ships as a template image and takes the surrounding foreground
-/// style, so it stays legible in both appearances. Claude's icon carries its
+/// Codex and Antigravity ship as template images and take the surrounding foreground
+/// style, so they stay legible in both appearances. Claude's icon carries its
 /// own brand fill and renders as authored.
 enum AgentIcon: String, Sendable {
     case codex
     case claudeCode
+    case antigravity
 
     var resource: ImageResource {
         switch self {
@@ -15,6 +16,8 @@ enum AgentIcon: String, Sendable {
             .agentIconCodex
         case .claudeCode:
             .agentIconClaude
+        case .antigravity:
+            .agentIconAntigravity
         }
     }
 }

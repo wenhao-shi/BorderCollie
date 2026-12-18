@@ -5,6 +5,7 @@ struct AgentUsageMenuBarView: View {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(UsageLimitTrackerPreferenceKey.codex) private var tracksCodex = true
     @AppStorage(UsageLimitTrackerPreferenceKey.claudeCode) private var tracksClaudeCode = true
+    @AppStorage(UsageLimitTrackerPreferenceKey.antigravity) private var tracksAntigravity = true
     @StateObject private var viewModel: MenuBarUsageViewModel
 
     private let runsAutoRefresh: Bool
@@ -123,12 +124,16 @@ struct AgentUsageMenuBarView: View {
         if tracksClaudeCode {
             ids.insert(LiveQuotaTracker.claudeCode.id)
         }
+        if tracksAntigravity {
+            ids.insert(LiveQuotaTracker.antigravity.id)
+        }
         return ids
     }
 
     private func enableAllTrackers() {
         tracksCodex = true
         tracksClaudeCode = true
+        tracksAntigravity = true
     }
 
     /// Icon on the left, usage on the right. The icon identifies the agent, so

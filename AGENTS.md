@@ -47,6 +47,18 @@
 - `BorderCollie/ClaudeUsageRequestGate.swift`: shared Claude usage cache and 429 cooldown.
 - `BorderCollie/ClaudeUsageClient.swift`: Claude Code OAuth usage client and
   response normalization.
+- `BorderCollie/AntigravityQuotaService.swift`: coordinates the Antigravity
+  sign-in check, request gate, and CLI client.
+- `BorderCollie/AntigravitySignInProbe.swift`: prompt-free check that agy has a
+  stored login; never reads the login itself.
+- `BorderCollie/AntigravityCommandRunner.swift`: bounded, non-interactive `agy`
+  subprocess, including cleanup of its process group.
+- `BorderCollie/AntigravityUsageClient.swift`: `agy` discovery, version check,
+  `agy usage` parsing, and failure mapping.
+- `BorderCollie/AntigravityUsageRequestGate.swift`: shared Antigravity usage
+  cache, single-flight, and retry interval.
+- `BorderCollie/AntigravityUsageDisplay.swift`: quota-pool naming and
+  window/menu-bar row selection.
 - `BorderCollie/CodexUsageModels.swift`: normalized quota models and shared
   formatting helpers.
 - `BorderCollie/CodexUsageDisplay.swift`: display-policy helpers for usage
@@ -107,7 +119,7 @@ are prepared for the app UI to launch.
 ## Current Usage Tracker Standard
 
 - Every tracked provider is a section on the one `Live quota` page, in order
-  Codex, Claude Code. Do not give a tracker its own sidebar destination.
+  Codex, Claude Code, Antigravity. Do not give a tracker its own sidebar destination.
 - A user can disable each provider from the Trackers menu in the Live quota toolbar. A disabled provider is hidden from both Live quota and the menu-bar popup, and it must not make quota requests.
 - Each section keeps its own view model, cadence, and failure state; one
   provider failing must never blank another.
@@ -115,7 +127,8 @@ are prepared for the app UI to launch.
 - Query automatically when the menu-bar usage popup opens.
 - Closing the main window keeps the gauge menu-bar item alive and hides the Dock icon.
 - Refresh automatically every 30 seconds by default; Claude Code uses
-  a 60-second cadence plus a shared 429/cache gate.
+  a 60-second cadence plus a shared 429/cache gate. Antigravity polls every
+  60 seconds but starts `agy` at most every 5 minutes.
 - Keep manual Refresh in the top toolbar, refreshing every tracker; a tracker in
   a failure state also offers an inline Refresh beside its message.
 - Keep manual refresh in the menu-bar popup as an icon-only button.
@@ -125,20 +138,25 @@ are prepared for the app UI to launch.
   `Claude Code 5h: 52% | 7d: 36% | Fable: 70%`.
 - Claude Code always lists `5h`, `7d`, and `7d · Fable` (missing → `--`), then
   any other model-scoped weekly windows the API reports.
+- Antigravity reports separate quota pools. Gemini is primary and uses the plain
+  `5h` / `7d` labels; other pools are labelled (`5h · Claude/GPT`). The window
+  lists every pool; the menu bar hides a non-Gemini pool until it has been used.
+  Never merge pools into one number.
 - Quota bars are `QuotaProgressBar` (shared by window and menu bar), a drawn
   bar rather than a native `ProgressView`, because it shows two values on one
   line: quota left (`remainingPercentage`) and the window's wall-clock time
   left (`UsageLimitDisplay.timeRemainingPercentage`), both on the remaining
-  scale. The bar runs to the larger and splits where the smaller ends; the
-  usage segment is tinted by `Double.quotaTint`, the time segment is neutral.
-  Neutral-then-tinted = under pace (tinted tail is the cushion);
-  tinted-then-neutral = will run out before reset (neutral tail is the
-  shortfall). Colour only reinforces the percentage text; it is never the
-  sole channel — the time left is also in the tooltip and accessibility value.
+  scale. The fill always starts at the leading edge, is tinted by
+  `Double.quotaTint`, and its length is the quota left. A thin vertical mark is
+  the time left. Fill past the mark = under pace; fill short of it = will run
+  out before reset. Do not cover the fill with a neutral time segment: usage on
+  pace then draws an all-grey bar that looks disabled. Colour only reinforces
+  the percentage text; it is never the sole channel — the time left is also in
+  the tooltip and accessibility value.
 - Window length comes from the tier name (`QuotaWindowLength`); unknown length,
-  unknown reset, or a reset already passed → plain tinted fill rather than a
-  wrong split. Time left moves with the clock (one-minute `TimelineView`), not
-  with refreshes.
+  unknown reset, or a reset already passed → no mark rather than a wrong
+  one. Time left moves with the clock (one-minute `TimelineView`), not with
+  refreshes.
 - Keep updated time static until the next refresh.
 - Do not show auth implementation details in any user-facing string, happy path
   or error path. "Not signed in to Codex", not "No Codex OAuth credentials".
@@ -266,6 +284,26 @@ are prepared for the app UI to launch.
   `SecItemCopyMatching` from a background poller. Inspect an item's trust with
   `security dump-keychain -a` (look at `partition_id` and `applications`).
 
+### Symptom: Antigravity check opens a browser, spends quota, or leaves processes
+
+- Root cause: `agy -p /usage` can fall back to a browser sign-in, and on some
+  versions runs as a billed prompt. `agy usage` may start stdio MCP servers that
+  outlive it and hold its output pipes open.
+- Fix: run only `agy usage --output-format json`, only on agy 1.5.22+, and only
+  after `AntigravitySignInProbe` finds a stored login in an unlocked keychain.
+  `AntigravityCommandRunner` finishes on process exit rather than pipe EOF and
+  terminates the child's process group.
+- Prevention: never add a `-p /usage` fallback, never read agy's keychain
+  secret, and never show agy's own error text.
+
+### Symptom: Antigravity fails behind a proxy that only macOS knows about
+
+- Root cause: agy reads proxy environment variables, not the macOS proxy
+  settings that `URLSession` follows, and a Finder-launched app has no shell
+  environment.
+- Fix: not handled yet. A fix belongs in `AntigravityCommandRunner`, which
+  builds the child's environment.
+
 ### Symptom: `RuleMark` chain fails with "no member 'lineStyle'" on `some Chart3DContent`
 
 - Root cause: on macOS 26 `RuleMark` conforms to both `ChartContent` and
@@ -368,6 +406,17 @@ are prepared for the app UI to launch.
   60-second page cadence plus a process-wide cache and ≥300-second 429
   cooldown so the menu-bar loop does not burn the token budget.
 
+
+### Decision: Antigravity quota comes from the `agy` CLI
+
+- Context: Antigravity's quota endpoint needs the Google login agy keeps in the
+  keychain.
+- Alternatives considered: read that token and call the endpoint directly;
+  `agy -p /usage` for older CLI versions.
+- Rationale: agy already authenticates and refreshes silently, so BorderCollie
+  never handles a Google token. The cost is a multi-second process launch, hence
+  the 5-minute shared gate. A failed check keeps the last reading for up to
+  15 minutes.
 
 ### Decision: manual refresh belongs in the toolbar
 

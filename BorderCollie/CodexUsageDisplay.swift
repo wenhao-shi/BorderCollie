@@ -126,13 +126,14 @@ struct UsageLimitDisplay: Identifiable, Equatable, Sendable {
 
 }
 
-/// Nominal window length, recovered from the normalized tier name. Neither
+/// Nominal window length, recovered from the normalized tier name. No
 /// provider's tier carries a duration, but every tier name encodes one:
-/// `five_hour`, `seven_day`, Claude's model-scoped `seven_day_<model>`, and
+/// `five_hour`, `seven_day`, Claude's model-scoped `seven_day_<model>`,
+/// Antigravity's pool-scoped `five_hour_<pool>` / `seven_day_<pool>`, and
 /// Codex's generic `<n>_hour` / `<n>_day` fallback.
 enum QuotaWindowLength {
     static func duration(forTierName name: String) -> TimeInterval? {
-        if name == "five_hour" {
+        if name == "five_hour" || name.hasPrefix("five_hour_") {
             return 5 * 3_600
         }
         if name == "seven_day" || ClaudeUsageLimitKind.modelName(fromTierName: name) != nil {
