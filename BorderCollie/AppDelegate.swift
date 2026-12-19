@@ -1,7 +1,24 @@
 import AppKit
+import UserNotifications
 
 /// Keeps BorderCollie alive as a menu-bar companion after the main window closes.
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let environment = ProcessInfo.processInfo.environment
+        guard environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1",
+              environment["XCTestConfigurationFilePath"] == nil else { return }
+        UNUserNotificationCenter.current().delegate = self
+        QuotaMonitor.shared.reconcile()
+        Task { await QuotaMonitor.shared.checkPermission() }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
     static let mainWindowID = "main"
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

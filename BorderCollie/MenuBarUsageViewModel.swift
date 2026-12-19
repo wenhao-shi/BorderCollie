@@ -83,71 +83,55 @@ final class MenuBarUsageViewModel: ObservableObject {
     @Published private(set) var isRefreshing = false
 
     private let agents: [MenuBarUsageAgent]
+    private let models: [UsageTrackerViewModel]
+    private var subscriptions = Set<AnyCancellable>()
     private var enabledAgentIDs: Set<String>?
+    private var allRows: [MenuBarUsageRow]
 
     init(
-        agents: [MenuBarUsageAgent] = [
-            .codex(),
-            .claudeCode(),
-            .antigravity(),
-        ],
-        initialRows: [MenuBarUsageRow]? = nil
+        agents: [MenuBarUsageAgent] = [.codex(), .claudeCode(), .antigravity()],
+        initialRows: [MenuBarUsageRow]? = nil,
+        monitor: QuotaMonitor? = nil
     ) {
         self.agents = agents
-        self.rows = initialRows ?? agents.map(Self.loadingRow(for:))
+        models = agents.map { monitor?.models[$0.id] ?? UsageTrackerViewModel(service: $0.service) }
+        allRows = initialRows ?? agents.map(Self.loadingRow(for:))
+        rows = allRows
+        for (index, model) in models.enumerated() {
+            model.$quota.sink { [weak self, weak model] quota in
+                guard let self, let quota else { return }
+                let result: Result<SubscriptionQuota, UsageQuotaQueryError> =
+                    model?.timedOut == true ? .failure(.timedOut) : .success(quota)
+                self.allRows[index] = Self.row(for: agents[index], result: result)
+                self.updateRows()
+            }.store(in: &subscriptions)
+            model.$isLoading.sink { [weak self] loading in
+                guard let self else { return }
+                self.isRefreshing = self.models.indices.contains { i in
+                    self.isEnabled(i) && (i == index ? loading : self.models[i].isLoading)
+                }
+            }.store(in: &subscriptions)
+        }
+    }
+
+    private func isEnabled(_ index: Int) -> Bool {
+        enabledAgentIDs?.contains(agents[index].id) ?? true
+    }
+
+    private func updateRows() {
+        rows = allRows.indices.filter(isEnabled).map { allRows[$0] }
+    }
+
+    func select(_ ids: Set<String>) {
+        enabledAgentIDs = ids
+        updateRows()
+        isRefreshing = models.indices.contains { isEnabled($0) && models[$0].isLoading }
     }
 
     func refresh(enabledAgentIDs: Set<String>? = nil) async {
-        if let enabledAgentIDs {
-            self.enabledAgentIDs = enabledAgentIDs
-            let currentRows = rows
-            rows = agents.compactMap { agent in
-                guard enabledAgentIDs.contains(agent.id) else {
-                    return nil
-                }
-                return currentRows.first { $0.id == agent.id } ?? Self.loadingRow(for: agent)
-            }
-        }
-
-        guard !isRefreshing else {
-            return
-        }
-
-        isRefreshing = true
-        let requestedAgentIDs = self.enabledAgentIDs
-        let enabledAgents = requestedAgentIDs.map { enabledAgentIDs in
-            agents.filter { enabledAgentIDs.contains($0.id) }
-        } ?? agents
-        let queriedRows = await Self.queryRows(for: enabledAgents)
-
-        rows = self.enabledAgentIDs.map { enabledAgentIDs in
-            queriedRows.filter { enabledAgentIDs.contains($0.id) }
-        } ?? queriedRows
-        isRefreshing = false
-
-        if requestedAgentIDs != self.enabledAgentIDs {
-            await refresh()
-        }
-    }
-
-    private nonisolated static func queryRows(for agents: [MenuBarUsageAgent]) async -> [MenuBarUsageRow] {
-        await withTaskGroup(of: (Int, MenuBarUsageRow).self) { group in
-            for (index, agent) in agents.enumerated() {
-                group.addTask {
-                    let result = await UsageQuotaQuery.query(service: agent.service)
-                    return (index, Self.row(for: agent, result: result))
-                }
-            }
-
-            var indexedRows: [(Int, MenuBarUsageRow)] = []
-            for await row in group {
-                indexedRows.append(row)
-            }
-
-            return indexedRows
-                .sorted { $0.0 < $1.0 }
-                .map(\.1)
-        }
+        if let enabledAgentIDs { select(enabledAgentIDs) }
+        let tasks = models.indices.filter(isEnabled).map { models[$0].refresh() }
+        for task in tasks { await task.value }
     }
 
     private nonisolated static func row(

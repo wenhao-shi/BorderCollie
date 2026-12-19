@@ -17,7 +17,7 @@ struct AgentUsageMenuBarView: View {
         runsAutoRefresh: Bool = true,
         usesTrackerPreferences: Bool = true
     ) {
-        _viewModel = StateObject(wrappedValue: viewModel ?? MenuBarUsageViewModel())
+        _viewModel = StateObject(wrappedValue: viewModel ?? MenuBarUsageViewModel(monitor: .shared))
         self.runsAutoRefresh = runsAutoRefresh
         self.usesTrackerPreferences = usesTrackerPreferences
     }
@@ -48,13 +48,18 @@ struct AgentUsageMenuBarView: View {
         }
         .padding(14)
         .frame(width: 360, alignment: .topLeading)
-        .task {
-            await runAutoRefreshLoop(enabledAgentIDs: enabledAgentIDs)
+        .onAppear {
+            guard runsAutoRefresh, !Self.isRunningInXcodePreview else { return }
+            viewModel.select(enabledAgentIDs)
+            QuotaMonitor.shared.show(.menu)
         }
-        .onChange(of: enabledAgentIDs) { _, enabledAgentIDs in
-            Task {
-                await viewModel.refresh(enabledAgentIDs: enabledAgentIDs)
-            }
+        .onDisappear {
+            if runsAutoRefresh, !Self.isRunningInXcodePreview { QuotaMonitor.shared.hide(.menu) }
+        }
+        .onChange(of: enabledAgentIDs) {
+            guard runsAutoRefresh, !Self.isRunningInXcodePreview else { return }
+            viewModel.select(enabledAgentIDs)
+            QuotaMonitor.shared.reconcile()
         }
         .onReceive(NotificationCenter.default.publisher(for: .borderCollieShowMainWindow)) { _ in
             showMainWindow()
@@ -174,29 +179,6 @@ struct AgentUsageMenuBarView: View {
                 window.makeKeyAndOrderFront(nil)
             }
             NSApp.activate(ignoringOtherApps: true)
-        }
-    }
-
-    @MainActor
-    private func runAutoRefreshLoop(enabledAgentIDs: Set<String>) async {
-        guard runsAutoRefresh, !Self.isRunningInXcodePreview else {
-            return
-        }
-
-        await viewModel.refresh(enabledAgentIDs: enabledAgentIDs)
-
-        while !Task.isCancelled {
-            do {
-                try await Task.sleep(for: .seconds(30))
-            } catch {
-                return
-            }
-
-            guard !Task.isCancelled else {
-                return
-            }
-
-            await viewModel.refresh()
         }
     }
 
