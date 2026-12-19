@@ -1,11 +1,11 @@
 import Foundation
 
-enum UsageAgent: String, CaseIterable, Codable, Sendable {
+public enum UsageAgent: String, CaseIterable, Codable, Sendable {
     case claudeCode = "claude_code"
     case codex
     case antigravity
 
-    var displayName: String {
+    public var displayName: String {
         switch self {
         case .claudeCode:
             "Claude Code"
@@ -196,16 +196,16 @@ struct UsageImportCheckpoint: Equatable, Sendable {
     let importerVersion: Int
 }
 
-enum UsageImportIssueSeverity: String, Sendable {
+public enum UsageImportIssueSeverity: String, Sendable {
     case warning
     case error
 }
 
-struct UsageImportIssue: Equatable, Sendable {
-    let agent: UsageAgent
+public struct UsageImportIssue: Equatable, Sendable {
+    public let agent: UsageAgent
     let sourceKey: String?
-    let severity: UsageImportIssueSeverity
-    let message: String
+    public let severity: UsageImportIssueSeverity
+    public let message: String
 }
 
 struct UsageImportBatch: Sendable {
@@ -235,9 +235,13 @@ struct UsageAgentImportReport: Equatable, Sendable {
     let issues: [UsageImportIssue]
 }
 
-struct UsageImportReport: Equatable, Sendable {
+public struct UsageImportReport: Equatable, Sendable {
     let agents: [UsageAgentImportReport]
-    let finishedAtMilliseconds: Int64
+    public let finishedAtMilliseconds: Int64
+
+    public var issues: [UsageImportIssue] {
+        agents.flatMap(\.issues)
+    }
 }
 
 struct UsagePricingRule: Equatable, Sendable, Identifiable {
@@ -282,12 +286,12 @@ enum UsagePricingResult: Equatable, Sendable {
     case unavailable(UsagePricingUnavailableReason)
 }
 
-enum UsageDateRange: Int, CaseIterable, Sendable {
+public enum UsageDateRange: Int, CaseIterable, Sendable {
     case oneDay = 1
     case sevenDays = 7
     case thirtyDays = 30
 
-    var shortLabel: String {
+    public var shortLabel: String {
         switch self {
         case .oneDay: "24h"
         case .sevenDays, .thirtyDays: "\(rawValue)d"
@@ -295,72 +299,72 @@ enum UsageDateRange: Int, CaseIterable, Sendable {
     }
 }
 
-struct UsageChartPoint: Equatable, Sendable, Identifiable {
-    var id: String { "\(agent.rawValue):\(timestamp.timeIntervalSince1970)" }
+public struct UsageChartPoint: Equatable, Sendable, Identifiable {
+    public var id: String { "\(agent.rawValue):\(timestamp.timeIntervalSince1970)" }
 
-    let timestamp: Date
-    let agent: UsageAgent
-    let totalTokens: Int64
-    let estimatedCostNanodollars: Int64
-    let completeEvents: Int
-    let pricedEvents: Int
+    public let timestamp: Date
+    public let agent: UsageAgent
+    public let totalTokens: Int64
+    public let estimatedCostNanodollars: Int64
+    public let completeEvents: Int
+    public let pricedEvents: Int
 }
 
-struct UsageDailyPoint: Equatable, Sendable, Identifiable {
-    var id: String { "\(agent.rawValue):\(day.timeIntervalSince1970)" }
+public struct UsageDailyPoint: Equatable, Sendable, Identifiable {
+    public var id: String { "\(agent.rawValue):\(day.timeIntervalSince1970)" }
 
-    let day: Date
-    let agent: UsageAgent
-    let inputTokens: Int64
-    let cacheWriteTokens: Int64
-    let cacheReadTokens: Int64
-    let outputTokens: Int64
-    let reasoningOutputTokens: Int64
-    let totalTokens: Int64
-    let estimatedCostNanodollars: Int64
-    let completeEvents: Int
-    let pricedEvents: Int
+    public let day: Date
+    public let agent: UsageAgent
+    public let inputTokens: Int64
+    public let cacheWriteTokens: Int64
+    public let cacheReadTokens: Int64
+    public let outputTokens: Int64
+    public let reasoningOutputTokens: Int64
+    public let totalTokens: Int64
+    public let estimatedCostNanodollars: Int64
+    public let completeEvents: Int
+    public let pricedEvents: Int
 }
 
-struct UsageModelBreakdown: Equatable, Sendable, Identifiable {
-    var id: String { "\(agent.rawValue):\(modelID)" }
+public struct UsageModelBreakdown: Equatable, Sendable, Identifiable {
+    public var id: String { "\(agent.rawValue):\(modelID)" }
 
-    let agent: UsageAgent
-    let modelID: String
-    let inputTokens: Int64
-    let cacheWriteTokens: Int64
-    let cacheReadTokens: Int64
-    let outputTokens: Int64
-    let reasoningOutputTokens: Int64
-    let totalTokens: Int64
-    let estimatedCostNanodollars: Int64
-    let completeEvents: Int
-    let pricedEvents: Int
+    public let agent: UsageAgent
+    public let modelID: String
+    public let inputTokens: Int64
+    public let cacheWriteTokens: Int64
+    public let cacheReadTokens: Int64
+    public let outputTokens: Int64
+    public let reasoningOutputTokens: Int64
+    public let totalTokens: Int64
+    public let estimatedCostNanodollars: Int64
+    public let completeEvents: Int
+    public let pricedEvents: Int
 }
 
-struct UsageCoverage: Equatable, Sendable {
-    let totalEvents: Int
-    let completeEvents: Int
-    let pricedEvents: Int
-    let partialEvents: Int
-    let unpricedCompleteEvents: Int
+public struct UsageCoverage: Equatable, Sendable {
+    public let totalEvents: Int
+    public let completeEvents: Int
+    public let pricedEvents: Int
+    public let partialEvents: Int
+    public let unpricedCompleteEvents: Int
 }
 
-struct UsageAggregate: Equatable, Sendable {
-    let range: UsageDateRange
-    let interval: DateInterval
-    let agents: Set<UsageAgent>
-    let inputTokens: Int64
-    let cacheWriteTokens: Int64
-    let cacheReadTokens: Int64
-    let outputTokens: Int64
-    let reasoningOutputTokens: Int64
-    let totalTokens: Int64
-    let estimatedCostNanodollars: Int64
-    let inputCacheHitRate: Double?
-    let outputShare: Double?
-    let chartPoints: [UsageChartPoint]
-    let daily: [UsageDailyPoint]
-    let models: [UsageModelBreakdown]
-    let coverage: UsageCoverage
+public struct UsageAggregate: Equatable, Sendable {
+    public let range: UsageDateRange
+    public let interval: DateInterval
+    public let agents: Set<UsageAgent>
+    public let inputTokens: Int64
+    public let cacheWriteTokens: Int64
+    public let cacheReadTokens: Int64
+    public let outputTokens: Int64
+    public let reasoningOutputTokens: Int64
+    public let totalTokens: Int64
+    public let estimatedCostNanodollars: Int64
+    public let inputCacheHitRate: Double?
+    public let outputShare: Double?
+    public let chartPoints: [UsageChartPoint]
+    public let daily: [UsageDailyPoint]
+    public let models: [UsageModelBreakdown]
+    public let coverage: UsageCoverage
 }

@@ -1,10 +1,10 @@
 import Foundation
 
-enum UsageQuotaQueryError: Error, Equatable {
+public enum UsageQuotaQueryError: Error, Equatable {
     case timedOut
 }
 
-enum UsageQuotaQuery {
+public enum UsageQuotaQuery {
     /// Runs a provider query with a hard deadline.
     ///
     /// The deadline has to hold even when the provider is stuck in synchronous
@@ -13,7 +13,7 @@ enum UsageQuotaQuery {
     /// child, so a blocked child keeps the caller — and its `isLoading` guard —
     /// stuck past the timeout. The provider therefore runs in an unstructured
     /// task that is abandoned (and cancelled) when the deadline wins.
-    static func query(
+    public static func query(
         service: any UsageTrackingService,
         timeout: Duration = .seconds(20)
     ) async -> Result<SubscriptionQuota, UsageQuotaQueryError> {

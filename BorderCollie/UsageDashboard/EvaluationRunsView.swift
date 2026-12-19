@@ -1,3 +1,4 @@
+import BorderCollieHistory
 import SwiftUI
 
 struct EvaluationRunsView: View {
@@ -249,7 +250,7 @@ private struct EvaluationRunDetailView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: UsageDesign.Spacing.medium) {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(EvaluationFormatting.duration(milliseconds: max(UsageEpoch.milliseconds(context.date) - report.run.startedAtMilliseconds, 0)))
+                    Text(EvaluationFormatting.duration(milliseconds: report.run.elapsedMilliseconds(at: context.date)))
                         .font(.heroValue)
                         .accessibilityLabel("Elapsed wall time")
                 }

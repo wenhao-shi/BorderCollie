@@ -1,3 +1,4 @@
+import BorderCollieQuota
 import SwiftUI
 
 /// A quota bar with a mark for the time left in the window.

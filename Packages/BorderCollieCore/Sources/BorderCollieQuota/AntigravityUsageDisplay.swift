@@ -57,16 +57,16 @@ enum AntigravityUsagePool {
     }
 }
 
-enum AntigravityUsageLimitDisplay {
+public enum AntigravityUsageLimitDisplay {
     /// Every pool, for the window. Gemini's two windows are always listed; a
     /// missing one renders as `--`.
-    static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
+    public static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
         limits(for: AntigravityUsagePool.gemini, in: quota, includesMissing: true)
             + otherPools(in: quota).flatMap { limits(for: $0, in: quota, includesMissing: false) }
     }
 
     /// The menu bar leaves out pools the user has not touched.
-    static func menuBarLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
+    public static func menuBarLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
         limits(for: AntigravityUsagePool.gemini, in: quota, includesMissing: true)
             + otherPools(in: quota)
             .map { limits(for: $0, in: quota, includesMissing: false) }
@@ -74,7 +74,7 @@ enum AntigravityUsageLimitDisplay {
             .flatMap { $0 }
     }
 
-    static func compactSummary(from quota: SubscriptionQuota) -> String {
+    public static func compactSummary(from quota: SubscriptionQuota) -> String {
         menuBarLimits(from: quota)
             .map { "\($0.title): \(CompactUsageDisplay.percentageText(for: $0.tier))" }
             .joined(separator: " | ")

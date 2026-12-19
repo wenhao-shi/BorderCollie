@@ -1,3 +1,4 @@
+import BorderCollieHistory
 import Combine
 import Foundation
 
@@ -28,8 +29,7 @@ final class UsageDashboardModel: ObservableObject {
 
     static func live() -> UsageDashboardModel {
         do {
-            let store = try UsageAnalyticsStore()
-            return UsageDashboardModel(backend: UsageAnalyticsBackend(store: store))
+            return UsageDashboardModel(backend: try UsageAnalyticsBackend.live())
         } catch {
             return UsageDashboardModel(
                 backend: nil,
@@ -67,7 +67,7 @@ final class UsageDashboardModel: ObservableObject {
 
         do {
             let report = try await backend.refresh()
-            importIssues = report.agents.flatMap(\.issues)
+            importIssues = report.issues
             lastSuccessfulImport = Date(
                 timeIntervalSince1970: TimeInterval(report.finishedAtMilliseconds) / 1_000
             )

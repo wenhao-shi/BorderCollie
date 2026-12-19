@@ -6,12 +6,14 @@
 - Project format: Xcode project at `BorderCollie.xcodeproj`.
 - Language: Swift.
 - UI framework: SwiftUI with `NavigationSplitView` and native toolbars.
-- Tests: Swift Testing in `BorderCollieTests`.
+- Tests: Swift Testing in `Packages/BorderCollieCore/Tests` and the app-hosted `BorderCollieTests` target.
 - Current deployment target: macOS 26.5.
 - Current bundle identifier: `Alpard.BorderCollie`.
 - App sandbox: disabled for the app target because trackers need access to local agent credentials, subprocess credential lookup, and network quota requests.
 
 ## Repository Layout
+
+### Xcode app
 
 - `BorderCollie/BorderCollieApp.swift`: app entry point.
 - `BorderCollie/AppDelegate.swift`: keep-alive + Dock/menu-bar activation policy.
@@ -20,43 +22,59 @@
 - `BorderCollie/AgentUsageMenuBarView.swift`: menu-bar usage popup UI.
 - `BorderCollie/MenuBarUsageViewModel.swift`: menu-bar refresh orchestration, row state, and compact provider summaries.
 - `BorderCollie/UsageLimitTrackerPreferences.swift`: durable per-provider usage-limit tracker preference keys shared by the window and menu bar.
-- `BorderCollie/UsageQuotaQuery.swift`: shared timeout wrapper for quota queries.
 - `BorderCollie/LiveQuotaView.swift`: the single `Live quota` page, the `LiveQuotaTracker` descriptors (service, limit mapping, cadence, copy), the toolbar refresh, and forecasts.
 - `BorderCollie/QuotaMonitor.swift`: shared app-level refresh loops, sample storage, and local notifications.
-- `BorderCollie/QuotaForecast.swift`: per-window history, projection, and alert rules. See `docs/quota-forecast.md`.
 - `BorderCollie/UsageTrackerViewModel.swift`: loading state, refresh lifecycle, timeout handling, and quota state.
-- `BorderCollie/UsageTrackingService.swift`: shared tracker service and HTTP client protocols.
-- `BorderCollie/CodexQuotaService.swift`: coordinates credentials and quota client.
-- `BorderCollie/CodexCredentialResolver.swift`: Codex credential discovery and parsing.
-- `BorderCollie/CodexUsageClient.swift`: Codex quota HTTP client and response normalization.
-- `BorderCollie/ClaudeQuotaService.swift`: coordinates Claude Code credentials and quota client.
-- `BorderCollie/ClaudeCredentialResolver.swift`: Claude Code OAuth credential discovery from Keychain and `~/.claude/.credentials.json`.
-- `BorderCollie/ClaudeUsageRequestGate.swift`: shared Claude usage cache and 429 cooldown.
-- `BorderCollie/ClaudeUsageClient.swift`: Claude Code OAuth usage client and response normalization.
-- `BorderCollie/AntigravityQuotaService.swift`: coordinates the Antigravity sign-in check, request gate, and CLI client.
-- `BorderCollie/AntigravitySignInProbe.swift`: prompt-free check that agy has a stored login; never reads the login itself.
-- `BorderCollie/AntigravityCommandRunner.swift`: bounded, non-interactive `agy` subprocess, including cleanup of its process group.
-- `BorderCollie/AntigravityUsageClient.swift`: `agy` discovery, version check, `agy usage` parsing, and failure mapping.
-- `BorderCollie/AntigravityUsageRequestGate.swift`: shared Antigravity usage cache, single-flight, and retry interval.
-- `BorderCollie/AntigravityUsageDisplay.swift`: quota-pool naming and window/menu-bar row selection.
-- `BorderCollie/CodexUsageModels.swift`: normalized quota models and shared formatting helpers.
-- `BorderCollie/CodexUsageDisplay.swift`: display-policy helpers for usage rows.
-- `BorderCollie/ClaudeUsageDisplay.swift`: Claude Code session/weekly usage row labels, the pinned Fable weekly window, and model-name normalization for model-scoped weekly windows.
-- `BorderCollie/UsageDashboard/UsageAnalyticsModels.swift`: canonical historical token, pricing, coverage, and aggregate models.
-- `BorderCollie/UsageDashboard/UsageAnalyticsStore.swift`: actor-isolated local SQLite schema, transactions, checkpoints, and range reads.
-- `BorderCollie/UsageDashboard/UsageImporters.swift`: incremental Claude Code, Codex, and Antigravity history importers.
-- `BorderCollie/UsageDashboard/AntigravityModelLookup.swift`: read-only recovery of model names missing from older Antigravity transcripts.
-- `BorderCollie/UsageDashboard/UsagePricing.swift`: model aliases and effective-dated official token pricing.
-- `BorderCollie/UsageDashboard/UsageAnalyticsBackend.swift`: import, repricing, local-calendar filtering, and aggregation coordinator.
 - `BorderCollie/UsageDashboard/UsageDashboardModel.swift`: main-actor dashboard refresh, filter loading, error preservation, and preview state.
 - `BorderCollie/UsageDashboard/UsageDashboardView.swift`: aggregate Usage destination, 24h/7d/30d controls, summary, coverage states, and composition.
 - `BorderCollie/UsageDashboard/UsageDailyChart.swift`: hourly/daily token/cost chart, hover guides, and toggleable agent legend.
 - `BorderCollie/UsageDashboard/UsageMetricStrip.swift`: normalized token, cost, input-cache-hit, and output-share metrics.
 - `BorderCollie/UsageDashboard/UsageBreakdownTable.swift`: model/day usage table.
-- `BorderCollie/UsageDashboard/UsageEvaluationModels.swift`: evaluation run, session, active-turn, timing-quality, and report models.
-- `BorderCollie/UsageDashboard/UsageEvaluationBackend.swift`: evaluation persistence coordination, session discovery, and overlap-aware aggregation.
 - `BorderCollie/UsageDashboard/EvaluationRunsModel.swift`: main-actor evaluation list, refresh, selection, and Start/Stop lifecycle.
 - `BorderCollie/UsageDashboard/EvaluationRunsView.swift`: Evaluation Runs split view, past-range creation, session selection, and report breakdowns.
+
+### Local Swift package
+
+Keep both library targets in `Packages/BorderCollieCore/Package.swift` independent. Use ordinary imports in the app. Keep UI frameworks, notifications, preferences, and polling loops in the app. See `docs/border-collie-core.md`.
+
+#### BorderCollieQuota
+
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/UsageQuotaQuery.swift`: shared timeout wrapper for quota queries.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/QuotaForecast.swift`: per-window history, projection, and alert rules. See `docs/quota-forecast.md`.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/UsageTrackingService.swift`: live providers in `QuotaServices`, the public `UsageTrackingService` protocol, and the internal HTTP client protocol.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/CodexQuotaService.swift`: coordinates credentials and quota client.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/CodexCredentialResolver.swift`: Codex credential discovery and parsing.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/CodexUsageClient.swift`: Codex quota HTTP client and response normalization.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeQuotaService.swift`: coordinates Claude Code credentials and quota client.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeCredentialResolver.swift`: Claude Code OAuth credential discovery from Keychain and `~/.claude/.credentials.json`.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeUsageRequestGate.swift`: shared Claude usage cache and 429 cooldown.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeUsageClient.swift`: Claude Code OAuth usage client and response normalization.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityQuotaService.swift`: coordinates the Antigravity sign-in check, request gate, and CLI client.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravitySignInProbe.swift`: prompt-free check that agy has a stored login; never reads the login itself.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityCommandRunner.swift`: bounded, non-interactive `agy` subprocess, including cleanup of its process group.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityUsageClient.swift`: `agy` discovery, version check, `agy usage` parsing, and failure mapping.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityUsageRequestGate.swift`: shared Antigravity usage cache, single-flight, and retry interval.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityUsageDisplay.swift`: quota-pool naming and window/menu-bar row selection.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/CodexUsageModels.swift`: normalized quota models and shared formatting helpers.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/CodexUsageDisplay.swift`: display-policy helpers for usage rows.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeUsageDisplay.swift`: Claude Code session/weekly usage row labels, the pinned Fable weekly window, and model-name normalization for model-scoped weekly windows.
+- `Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeTokenRefresher.swift` refreshes and persists rotated Claude tokens.
+
+#### BorderCollieHistory
+
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageAnalyticsModels.swift`: canonical historical token, pricing, coverage, and aggregate models.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageAnalyticsStore.swift`: actor-isolated local SQLite schema, transactions, checkpoints, and range reads.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageImporters.swift`: incremental Claude Code, Codex, and Antigravity history importers.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/AntigravityModelLookup.swift`: read-only recovery of model names missing from older Antigravity transcripts.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsagePricing.swift`: model aliases and effective-dated official token pricing.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageAnalyticsBackend.swift`: import, repricing, local-calendar filtering, and aggregation coordinator.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageEvaluationModels.swift`: evaluation run, session, active-turn, timing-quality, and report models.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageEvaluationBackend.swift`: evaluation persistence coordination, session discovery, and overlap-aware aggregation.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageImportSupport.swift` reads records, hashes source paths, and converts timestamps.
+- `Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageAggregate+Preview.swift` provides the synthetic dashboard sample.
+
+### Design guides
+
 - `docs/tracker_design.md`: design guide for adding future usage trackers.
 - `docs/menubar-item-design.md`: design contract for the menu-bar companion surface.
 - `docs/usage-dashboard-design.md`: historical accounting and privacy contract.
@@ -64,6 +82,12 @@
 - `docs/roadmap.md`: planned features, their order, and open architecture decisions.
 
 ## Common Commands
+
+Run the quota and history tests without launching the app.
+
+```sh
+swift test --package-path Packages/BorderCollieCore
+```
 
 Use this to build and launch the current Debug app:
 

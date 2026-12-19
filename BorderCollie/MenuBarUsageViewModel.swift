@@ -1,3 +1,4 @@
+import BorderCollieQuota
 import Combine
 import Foundation
 
@@ -43,7 +44,7 @@ struct MenuBarUsageAgent: Identifiable, Sendable {
     let compactSummary: @Sendable (SubscriptionQuota) -> String
     let usageLimits: @Sendable (SubscriptionQuota) -> [UsageLimitDisplay]
 
-    static func codex(service: any UsageTrackingService = CodexQuotaService.live) -> MenuBarUsageAgent {
+    static func codex(service: any UsageTrackingService = QuotaServices.codex) -> MenuBarUsageAgent {
         MenuBarUsageAgent(
             id: "codex",
             title: "Codex",
@@ -54,7 +55,7 @@ struct MenuBarUsageAgent: Identifiable, Sendable {
         )
     }
 
-    static func claudeCode(service: any UsageTrackingService = ClaudeQuotaService.live) -> MenuBarUsageAgent {
+    static func claudeCode(service: any UsageTrackingService = QuotaServices.claudeCode) -> MenuBarUsageAgent {
         MenuBarUsageAgent(
             id: "claude_code",
             title: "Claude Code",
@@ -65,7 +66,7 @@ struct MenuBarUsageAgent: Identifiable, Sendable {
         )
     }
 
-    static func antigravity(service: any UsageTrackingService = AntigravityQuotaService.live) -> MenuBarUsageAgent {
+    static func antigravity(service: any UsageTrackingService = QuotaServices.antigravity) -> MenuBarUsageAgent {
         MenuBarUsageAgent(
             id: "antigravity",
             title: "Antigravity",
@@ -236,7 +237,7 @@ extension MenuBarUsageViewModel {
 }
 
 private func previewResetsAt(inHours hours: Double) -> String {
-    ISO8601DateFormatter.codexWithoutFractionalSeconds.string(from: Date().addingTimeInterval(hours * 3_600))
+    Date().addingTimeInterval(hours * 3_600).ISO8601Format()
 }
 
 private extension SubscriptionQuota {

@@ -1,20 +1,20 @@
 import Foundation
 
-struct QuotaForecast: Equatable {
-    let sampledAt: Date
-    let reset: Date
-    let exhaustion: Date?
-    let hasHistory: Bool
-    let shouldAlert: Bool
+public struct QuotaForecast: Equatable {
+    public let sampledAt: Date
+    public let reset: Date
+    public let exhaustion: Date?
+    public let hasHistory: Bool
+    public let shouldAlert: Bool
 
-    var summary: String {
+    public var summary: String {
         guard hasHistory else { return "Collecting samples…" }
         guard let exhaustion else { return "On pace to last until reset" }
         return "May run out by " + exhaustion.formatted(date: .abbreviated, time: .shortened)
     }
 }
 
-struct QuotaHistory: Codable {
+public struct QuotaHistory: Codable {
     private struct Sample: Codable {
         let time: Date
         let remaining: Double
@@ -30,12 +30,14 @@ struct QuotaHistory: Codable {
 
     private var windows: [String: Window] = [:]
 
-    mutating func markSent(key: String, reset: Date) {
+    public init() {}
+
+    public mutating func markSent(key: String, reset: Date) {
         guard windows[key]?.reset == reset else { return }
         windows[key]?.sent.insert("early")
     }
 
-    mutating func record(key: String, limit: UsageLimitDisplay, at time: Date) -> QuotaForecast? {
+    public mutating func record(key: String, limit: UsageLimitDisplay, at time: Date) -> QuotaForecast? {
         guard let tier = limit.tier, tier.utilization.isFinite,
               let length = QuotaWindowLength.duration(forTierName: tier.name),
               let raw = limit.resetsAt,

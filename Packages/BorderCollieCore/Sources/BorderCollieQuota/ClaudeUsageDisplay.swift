@@ -1,13 +1,13 @@
 import Foundation
 
-enum ClaudeUsageLimitKind: String, CaseIterable, Identifiable, Sendable {
+public enum ClaudeUsageLimitKind: String, CaseIterable, Identifiable, Sendable {
     case fiveHour = "five_hour"
     case week = "seven_day"
     /// Fable's model-scoped weekly window. Pinned like the account-wide windows
     /// so a Fable plan always shows it — as `--` when the API omits it.
     case fableWeek = "seven_day_fable"
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     var title: String {
         switch self {
@@ -71,11 +71,11 @@ enum ClaudeUsageLimitKind: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum ClaudeUsageLimitDisplay {
+public enum ClaudeUsageLimitDisplay {
     /// The account-wide windows and Fable's weekly window are always shown — a missing one renders as
     /// `--` rather than silently disappearing — followed by whatever
     /// model-scoped weekly windows the account actually has.
-    static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
+    public static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
         let fixed = ClaudeUsageLimitKind.allCases.map { kind in
             UsageLimitDisplay(
                 id: kind.id,
@@ -95,7 +95,7 @@ enum ClaudeUsageLimitDisplay {
         return fixed + modelLimits
     }
 
-    static func compactSummary(from quota: SubscriptionQuota) -> String {
+    public static func compactSummary(from quota: SubscriptionQuota) -> String {
         let fixed = ClaudeUsageLimitKind.allCases.map { kind in
             let tier = quota.tiers.first { $0.name == kind.rawValue }
             return "\(kind.compactTitle): \(CompactUsageDisplay.percentageText(for: tier))"

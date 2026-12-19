@@ -9,7 +9,7 @@ This file records intent and order, not a design contract. Each item needs its o
 | # | Item | Depends on | Status |
 | --- | --- | --- | --- |
 | 1 | Quota forecast and alerts | - | Implemented |
-| 2 | Extract `BorderCollieCore` | Architecture decision below | Proposed |
+| 2 | Extract `BorderCollieCore` | - | Implemented |
 | 3 | Live agent board, with the menu-bar dog | 2 | Planned |
 | 4 | `bordercollie` CLI, then MCP | 2 | Planned |
 | 5 | Agent arena and eval | Runner spike; 2 for the app side | Planned |
@@ -26,7 +26,7 @@ Items 6 and 7 are independent and can be picked up at any time.
 
 ### 2. Extract `BorderCollieCore`
 
-- Move non-UI code into a local Swift package that the app, CLI, and hook helper share. No behavior change. See the architecture section.
+The app links two independent libraries from [BorderCollieCore](border-collie-core.md). `BorderCollieQuota` owns provider access and forecasts. `BorderCollieHistory` owns historical usage and evaluation reports. The app keeps the refresh loops and notifications.
 
 ### 3. Live agent board
 
@@ -82,9 +82,9 @@ Boundaries:
 - Longest active stretch, most expensive session, cache savings, late-night share, model mix. Built from existing analytics data.
 - Keep the existing rule that cost is an API-price estimate, not subscription spend.
 
-## Architecture: Proposed, Not Yet Decided
+## Architecture
 
-Keep Swift for the app and the shared core. Separate by process, and choose another language only where its ecosystem is the reason.
+The app and its local package use Swift. The diagram shows the planned processes. The CLI and hook helper will share event or snapshot types with the app. Only the app links the live providers and the writable history store.
 
 ```text
 BorderCollie.app (SwiftUI) ─┐

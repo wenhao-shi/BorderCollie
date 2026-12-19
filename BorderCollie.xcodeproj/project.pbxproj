@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		BDCC00030000000000000001 /* BorderCollieQuota in Frameworks */ = {isa = PBXBuildFile; productRef = BDCC00020000000000000001 /* BorderCollieQuota */; };
+		BDCC00030000000000000002 /* BorderCollieHistory in Frameworks */ = {isa = PBXBuildFile; productRef = BDCC00020000000000000002 /* BorderCollieHistory */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		9308149A2FF731D300A33BBB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +57,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BDCC00030000000000000001 /* BorderCollieQuota in Frameworks */,
+				BDCC00030000000000000002 /* BorderCollieHistory in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +119,8 @@
 			);
 			name = BorderCollie;
 			packageProductDependencies = (
+				BDCC00020000000000000001 /* BorderCollieQuota */,
+				BDCC00020000000000000002 /* BorderCollieHistory */,
 			);
 			productName = BorderCollie;
 			productReference = 9308148A2FF731D200A33BBB /* BorderCollie.app */;
@@ -195,6 +204,9 @@
 			);
 			mainGroup = 930814812FF731D200A33BBB;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9308148B2FF731D200A33BBB /* Products */;
 			projectDirPath = "";
@@ -573,6 +585,26 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/BorderCollieCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		BDCC00020000000000000001 /* BorderCollieQuota */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */;
+			productName = BorderCollieQuota;
+		};
+		BDCC00020000000000000002 /* BorderCollieHistory */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */;
+			productName = BorderCollieHistory;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 930814822FF731D200A33BBB /* Project object */;
 }

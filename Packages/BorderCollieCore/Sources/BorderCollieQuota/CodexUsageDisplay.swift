@@ -62,20 +62,20 @@ enum UsageResetFormatting {
     }
 }
 
-struct UsageLimitDisplay: Identifiable, Equatable, Sendable {
-    let id: String
-    let title: String
-    let tier: QuotaTier?
+public struct UsageLimitDisplay: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let tier: QuotaTier?
 
     /// Remaining percentage derived from the provider-reported used value.
     /// Missing tiers return zero for progress-bar compatibility; text keeps
     /// them unavailable as `--`.
-    var remainingPercentage: Double {
+    public var remainingPercentage: Double {
         UsagePercentageDisplay.remainingPercentage(from: tier)
     }
     var resetsAt: String? { tier?.resetsAt }
 
-    var percentageText: String {
+    public var percentageText: String {
         UsagePercentageDisplay.percentageText(for: tier)
     }
 
@@ -90,7 +90,7 @@ struct UsageLimitDisplay: Identifiable, Equatable, Sendable {
     /// Nil when the window length or reset time is unknown, or when the reset
     /// has already passed (the tier is stale until the next refresh) — no mark
     /// beats a wrong one.
-    func timeRemainingPercentage(now: Date = Date()) -> Double? {
+    public func timeRemainingPercentage(now: Date = Date()) -> Double? {
         guard
             let tier,
             let length = QuotaWindowLength.duration(forTierName: tier.name),
@@ -113,7 +113,7 @@ struct UsageLimitDisplay: Identifiable, Equatable, Sendable {
     ///
     /// Absolute reset time rather than a countdown: it stays correct between
     /// refreshes, where a countdown silently drifts.
-    static func resetLabel(
+    public static func resetLabel(
         for limit: UsageLimitDisplay,
         now: Date = Date(),
         timeZone: TimeZone = .current
@@ -177,11 +177,11 @@ enum CodexUsageLimitKind: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct CodexUsageLimitDisplay: Identifiable, Equatable, Sendable {
+public struct CodexUsageLimitDisplay: Identifiable, Equatable, Sendable {
     let kind: CodexUsageLimitKind
     let tier: QuotaTier?
 
-    var id: String { kind.id }
+    public var id: String { kind.id }
     var title: String { kind.title }
     var remainingPercentage: Double {
         UsagePercentageDisplay.remainingPercentage(from: tier)
@@ -205,7 +205,7 @@ struct CodexUsageLimitDisplay: Identifiable, Equatable, Sendable {
         }
     }
 
-    static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
+    public static func usageLimits(from quota: SubscriptionQuota) -> [UsageLimitDisplay] {
         expectedLimits(from: quota).map { limit in
             UsageLimitDisplay(
                 id: limit.id,
@@ -215,7 +215,7 @@ struct CodexUsageLimitDisplay: Identifiable, Equatable, Sendable {
         }
     }
 
-    static func compactSummary(from quota: SubscriptionQuota) -> String {
+    public static func compactSummary(from quota: SubscriptionQuota) -> String {
         expectedLimits(from: quota)
             .map { "\($0.kind.compactTitle): \(CompactUsageDisplay.percentageText(for: $0.tier))" }
             .joined(separator: " | ")

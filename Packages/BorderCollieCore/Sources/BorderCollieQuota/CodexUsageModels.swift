@@ -1,31 +1,57 @@
 import Foundation
 
-enum CredentialStatus: String, Codable, Equatable, Sendable {
+public enum CredentialStatus: String, Codable, Equatable, Sendable {
     case valid
     case expired
     case notFound = "not_found"
     case parseError = "parse_error"
 }
 
-struct QuotaTier: Codable, Equatable, Sendable, Identifiable {
-    var id: String { name }
+public struct QuotaTier: Codable, Equatable, Sendable, Identifiable {
+    public var id: String { name }
 
-    let name: String
-    let utilization: Double
-    let resetsAt: String?
+    public let name: String
+    public let utilization: Double
+    public let resetsAt: String?
+
+    public init(name: String, utilization: Double, resetsAt: String?) {
+        self.name = name
+        self.utilization = utilization
+        self.resetsAt = resetsAt
+    }
 }
 
-struct SubscriptionQuota: Codable, Equatable, Sendable {
-    let tool: String
-    let credentialStatus: CredentialStatus
-    let credentialMessage: String?
-    let success: Bool
-    let tiers: [QuotaTier]
-    let extraUsage: String?
-    let error: String?
-    let queriedAt: Int64?
+public struct SubscriptionQuota: Codable, Equatable, Sendable {
+    public let tool: String
+    public let credentialStatus: CredentialStatus
+    public let credentialMessage: String?
+    public let success: Bool
+    public let tiers: [QuotaTier]
+    public let extraUsage: String?
+    public let error: String?
+    public let queriedAt: Int64?
 
-    static func notFound(tool: String) -> SubscriptionQuota {
+    public init(
+        tool: String,
+        credentialStatus: CredentialStatus,
+        credentialMessage: String?,
+        success: Bool,
+        tiers: [QuotaTier],
+        extraUsage: String?,
+        error: String?,
+        queriedAt: Int64?
+    ) {
+        self.tool = tool
+        self.credentialStatus = credentialStatus
+        self.credentialMessage = credentialMessage
+        self.success = success
+        self.tiers = tiers
+        self.extraUsage = extraUsage
+        self.error = error
+        self.queriedAt = queriedAt
+    }
+
+    public static func notFound(tool: String) -> SubscriptionQuota {
         SubscriptionQuota(
             tool: tool,
             credentialStatus: .notFound,
@@ -38,7 +64,7 @@ struct SubscriptionQuota: Codable, Equatable, Sendable {
         )
     }
 
-    static func error(
+    public static func error(
         tool: String,
         status: CredentialStatus,
         message: String,
@@ -126,7 +152,7 @@ enum CodexUsageFormatting {
 }
 
 extension Date {
-    var millisecondsSince1970: Int64 {
+    public var millisecondsSince1970: Int64 {
         Int64((timeIntervalSince1970 * 1_000).rounded())
     }
 }
