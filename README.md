@@ -21,6 +21,12 @@ The app is local-first by design. Provider credentials are read from provider-ow
 - A local historical usage dashboard for Claude Code, Codex, and Antigravity with rolling 24-hour, 7-day, and 30-day periods, hourly/daily token and cost charts, normalized metrics, and detailed model/day token breakdowns.
 - Evaluation Runs that bracket a live task or select a past interval, include specific sessions, and report token buckets, API-equivalent cost, additive agent time, de-overlapped effective wall time, and human idle time.
 
+## Local sessions
+
+For local Codex and Antigravity chats, turn on **Orca chats** in the menu-bar popup. Each row shows the agent icon, workspace, and status. **Codex CLI sessions** requires an existing local [Codex App Server](https://learn.chatgpt.com/docs/app-server) shared by the CLI. [Claude Code sessions](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script) has its own switch.
+
+The dog tilts its head when any session needs your input, even while other sessions run. BorderCollie keeps the list in memory and installs no hooks. A check can miss a short prompt. See [session monitoring](docs/live-agent-board-feasibility.md) for limits and the status of other providers.
+
 ## Supported Trackers
 
 ### Codex
@@ -56,7 +62,7 @@ Antigravity usage comes from the Antigravity CLI (`agy usage`), version 1.5.22 o
 
 ## Architecture
 
-The app owns the windows, menu bar, notifications, and refresh loops. [BorderCollieCore](docs/border-collie-core.md) provides two independent libraries. `BorderCollieQuota` handles live queries and forecasts. `BorderCollieHistory` imports usage, calculates costs, and builds evaluation reports.
+The app owns the windows, menu bar, notifications, and refresh loops. [BorderCollieCore](docs/border-collie-core.md) provides three independent libraries. `BorderCollieSessions` reads local session status and detects requests for user input. `BorderCollieQuota` handles live queries and forecasts. `BorderCollieHistory` imports usage, calculates costs, and builds evaluation reports.
 
 <details>
 <summary>Original app structure before the package split</summary>
@@ -125,7 +131,7 @@ The app target currently has the macOS app sandbox disabled because the trackers
 
 Open `BorderCollie.xcodeproj` in Xcode and run the `BorderCollie` scheme.
 
-Run `swift test --package-path Packages/BorderCollieCore` to test both libraries without launching the app.
+Run `swift test --package-path Packages/BorderCollieCore` to test all three libraries without launching the app.
 
 To compile the app and its tests, run the following command.
 
@@ -143,7 +149,7 @@ Avoid direct app-hosted `xcodebuild test` unless you specifically need it and ar
 ## Project Layout
 
 - [BorderCollie](BorderCollie) contains the app and its SwiftUI views.
-- [Packages/BorderCollieCore](Packages/BorderCollieCore) contains both libraries and their Swift Testing suites.
+- [Packages/BorderCollieCore](Packages/BorderCollieCore) contains all three libraries and their Swift Testing suites.
 - [BorderCollieTests](BorderCollieTests) contains tests for the app, including the shared refresh loop and dashboard presentation.
 
 <details>

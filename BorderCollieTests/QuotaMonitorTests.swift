@@ -53,3 +53,34 @@ struct QuotaMonitorTests {
         monitor.hide(.menu)
     }
 }
+
+private struct LowQuotaService: UsageTrackingService {
+    let toolID = "codex"
+    func getSubscriptionQuota() async -> SubscriptionQuota {
+        SubscriptionQuota(
+            tool: toolID, credentialStatus: .valid, credentialMessage: nil, success: true,
+            tiers: [QuotaTier(name: "five_hour", utilization: 90, resetsAt: nil)],
+            extraUsage: nil, error: nil, queriedAt: nil
+        )
+    }
+}
+
+@MainActor
+@Test func restingPoseClearsWhenLowTrackerIsDisabled() async throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let tracker = LiveQuotaTracker(
+        id: "codex", title: "Codex", icon: .codex, service: LowQuotaService(),
+        usageLimits: CodexUsageLimitDisplay.usageLimits,
+        refreshInterval: .seconds(30), copy: LiveQuotaTracker.codex.copy
+    )
+    let monitor = QuotaMonitor(trackers: [tracker], defaults: defaults)
+    #expect(!monitor.hasLowQuota)
+    monitor.reconcile()
+    for _ in 0..<100 where !monitor.hasLowQuota { try await Task.sleep(for: .milliseconds(5)) }
+    #expect(monitor.hasLowQuota)
+    defaults.set(false, forKey: UsageLimitTrackerPreferenceKey.codex)
+    monitor.reconcile()
+    #expect(!monitor.hasLowQuota)
+}

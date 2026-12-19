@@ -16,6 +16,7 @@ let package = Package(
     platforms: [.macOS("26.5")],
     products: [
         .library(name: "BorderCollieQuota", targets: ["BorderCollieQuota"]),
+        .library(name: "BorderCollieSessions", targets: ["BorderCollieSessions"]),
         .library(name: "BorderCollieHistory", targets: ["BorderCollieHistory"])
     ],
     targets: [
@@ -23,6 +24,12 @@ let package = Package(
         .testTarget(
             name: "BorderCollieQuotaTests",
             dependencies: ["BorderCollieQuota"],
+            swiftSettings: settings
+        ),
+        .target(name: "BorderCollieSessions", swiftSettings: settings),
+        .testTarget(
+            name: "BorderCollieSessionsTests",
+            dependencies: ["BorderCollieSessions"],
             swiftSettings: settings
         ),
         .target(name: "BorderCollieHistory", swiftSettings: settings),

@@ -10,7 +10,7 @@ This file records intent and order, not a design contract. Each item needs its o
 | --- | --- | --- | --- |
 | 1 | Quota forecast and alerts | - | Implemented |
 | 2 | Extract `BorderCollieCore` | - | Implemented |
-| 3 | Live agent board, with the menu-bar dog | 2 | Planned |
+| 3 | Live agent board, with the menu-bar dog | 2 | Claude Code, Orca chats, and shared Codex CLI sessions, opt-in |
 | 4 | `bordercollie` CLI, then MCP | 2 | Planned |
 | 5 | Agent arena and eval | Runner spike; 2 for the app side | Planned |
 | 6 | Skills / MCP / hooks manager | - | Planned |
@@ -22,18 +22,19 @@ Items 6 and 7 are independent and can be picked up at any time.
 
 ### 1. Quota forecast and alerts
 
-[Forecasts and alerts](quota-forecast.md) use the same readings as Live quota and the menu bar. Background checks start at launch by default and continue while both views are closed. The app requests notification access on first launch and warns only about predicted depletion before reset. Item 3 can reuse the notification setup.
+[Forecasts and alerts](quota-forecast.md) use the same readings as Live quota and the menu bar. Background checks start at launch by default and continue while both views are closed. The app requests notification access on first launch and warns only about predicted depletion before reset. Item 3 uses the same macOS notification permission.
 
 ### 2. Extract `BorderCollieCore`
 
-The app links two independent libraries from [BorderCollieCore](border-collie-core.md). `BorderCollieQuota` owns provider access and forecasts. `BorderCollieHistory` owns historical usage and evaluation reports. The app keeps the refresh loops and notifications.
+The quota and history libraries live in [BorderCollieCore](border-collie-core.md). `BorderCollieQuota` owns provider access and forecasts. `BorderCollieHistory` owns historical usage and evaluation reports. The app keeps the refresh loops and notifications.
 
 ### 3. Live agent board
 
-- List agent sessions: running, waiting for permission, finished, possibly stuck. Start with Claude Code and Codex; check what Antigravity exposes. Notify when one needs attention; jump to its terminal where the terminal allows it.
-- Event source is each agent's hooks. Installing must merge with the user's existing hooks, be reversible, and never block or slow the agent when BorderCollie is not running.
-- The menu-bar dog is this feature's status icon: running while agents work, alert when one waits, lying down when quota is nearly gone.
-- This is a third subsystem. Do not join it to quota polling or historical analytics. Project names stay in memory and are never persisted.
+The [session board](live-agent-board-feasibility.md) monitors local Claude Code sessions, local Codex and Antigravity chats in Orca, and Codex CLI sessions on the existing shared server. Each source has its own menu switch. Session data stays in memory. A failed check shows **Unknown**.
+
+- Check each provider’s terms before selecting a source. Prioritize accurate status over lower overhead while BorderCollie runs. When the app is absent, monitoring must add zero processes and zero wait time to each agent.
+- Use one local Orca query for both agents. Keep standalone Antigravity, Orca terminals, and T3 Code on hold.
+- The menu-bar dog has four poses. Detection of stalled sessions and jumps to a verified Ghostty split remain future work.
 
 ### 4. `bordercollie` CLI, then MCP
 
@@ -84,7 +85,7 @@ Boundaries:
 
 ## Architecture
 
-The app and its local package use Swift. The diagram shows the planned processes. The CLI and hook helper will share event or snapshot types with the app. Only the app links the live providers and the writable history store.
+The app and its local package use Swift. The diagram shows the original process proposal. Item 3 uses no hook helper. The CLI can share snapshot types with the app. Only the app links the live providers and the writable history store.
 
 ```text
 BorderCollie.app (SwiftUI) ─┐

@@ -20,6 +20,7 @@ final class QuotaMonitor: ObservableObject {
     private var checkingPermission = false
     private var pending: Set<String> = []
     private var lastReading: [String: Int64] = [:]
+    @Published private(set) var hasLowQuota = false
     @Published private(set) var forecasts: [String: QuotaForecast] = [:]
     @Published private(set) var notificationIssue: String?
 
@@ -35,6 +36,7 @@ final class QuotaMonitor: ObservableObject {
         })
         for tracker in trackers {
             models[tracker.id]?.onReading = { [weak self] quota in
+                self?.updateLowQuota()
                 self?.receive(quota, from: tracker)
             }
         }
@@ -61,6 +63,21 @@ final class QuotaMonitor: ObservableObject {
         return defaults.object(forKey: key) as? Bool ?? true
     }
 
+    private func updateLowQuota() {
+        let low = trackers.contains { tracker in
+            guard loops[tracker.id] != nil, let quota = models[tracker.id]?.quota, quota.success else {
+                return false
+            }
+            return tracker.usageLimits(quota).contains { limit in
+                guard let tier = limit.tier, limit.remainingPercentage <= UsageDesign.lowQuotaThreshold else {
+                    return false
+                }
+                return tier.resetsAt == nil || limit.timeRemainingPercentage() != nil
+            }
+        }
+        if hasLowQuota != low { hasLowQuota = low }
+    }
+
     func reconcile() {
         guard ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" else { return }
         for tracker in trackers {
@@ -79,6 +96,7 @@ final class QuotaMonitor: ObservableObject {
                 }
             }
         }
+        updateLowQuota()
     }
 
     func checkPermission() async {

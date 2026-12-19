@@ -43,7 +43,6 @@ final class UsageTrackerViewModel: ObservableObject {
             case .success(let quota):
                 timedOut = false
                 self.quota = quota
-                onReading?(quota)
             case .failure:
                 timedOut = true
                 self.quota = .error(
@@ -53,6 +52,7 @@ final class UsageTrackerViewModel: ObservableObject {
                     now: Date()
                 )
             }
+            if let quota { onReading?(quota) }
         }
         refreshTask = task
         return task
