@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         guard environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1",
               environment["XCTestConfigurationFilePath"] == nil else { return }
         UNUserNotificationCenter.current().delegate = self
+        SessionMonitor.orca.restore()
+        SessionMonitor.claude.restore()
+        SessionMonitor.codex.restore()
         QuotaMonitor.shared.reconcile()
         Task { await QuotaMonitor.shared.checkPermission() }
     }
@@ -17,6 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .list]
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        SessionMonitor.orca.stop()
+        SessionMonitor.claude.stop()
+        SessionMonitor.codex.stop()
     }
 
     static let mainWindowID = "main"

@@ -8,16 +8,25 @@ struct AgentUsageMenuBarView: View {
     @AppStorage(UsageLimitTrackerPreferenceKey.antigravity) private var tracksAntigravity = true
     @StateObject private var viewModel: MenuBarUsageViewModel
 
+    private let orca: SessionMonitor
+    private let claude: SessionMonitor
+    private let codex: SessionMonitor
     private let runsAutoRefresh: Bool
     private let usesTrackerPreferences: Bool
 
     @MainActor
     init(
+        orca: SessionMonitor,
+        claude: SessionMonitor,
+        codex: SessionMonitor,
         viewModel: MenuBarUsageViewModel? = nil,
         runsAutoRefresh: Bool = true,
         usesTrackerPreferences: Bool = true
     ) {
         _viewModel = StateObject(wrappedValue: viewModel ?? MenuBarUsageViewModel(monitor: .shared))
+        self.orca = orca
+        self.claude = claude
+        self.codex = codex
         self.runsAutoRefresh = runsAutoRefresh
         self.usesTrackerPreferences = usesTrackerPreferences
     }
@@ -41,6 +50,15 @@ struct AgentUsageMenuBarView: View {
                     }
                 }
             }
+
+            Divider()
+
+            SessionMenu(monitor: orca)
+                .disabled(!runsAutoRefresh)
+            SessionMenu(monitor: claude)
+                .disabled(!runsAutoRefresh)
+            SessionMenu(monitor: codex)
+                .disabled(!runsAutoRefresh)
 
             Divider()
 
@@ -243,6 +261,9 @@ struct AgentUsageMenuBarView_Previews: PreviewProvider {
     @MainActor
     static var previews: some View {
         AgentUsageMenuBarView(
+            orca: .orcaPreview,
+            claude: .preview,
+            codex: .codexPreview,
             viewModel: .preview,
             runsAutoRefresh: false,
             usesTrackerPreferences: false

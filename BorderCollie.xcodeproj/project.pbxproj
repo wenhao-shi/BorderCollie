@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		BDCC00030000000000000001 /* BorderCollieQuota in Frameworks */ = {isa = PBXBuildFile; productRef = BDCC00020000000000000001 /* BorderCollieQuota */; };
 		BDCC00030000000000000002 /* BorderCollieHistory in Frameworks */ = {isa = PBXBuildFile; productRef = BDCC00020000000000000002 /* BorderCollieHistory */; };
+		BDCC00030000000000000003 /* BorderCollieSessions in Frameworks */ = {isa = PBXBuildFile; productRef = BDCC00020000000000000003 /* BorderCollieSessions */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -59,6 +60,7 @@
 			files = (
 				BDCC00030000000000000001 /* BorderCollieQuota in Frameworks */,
 				BDCC00030000000000000002 /* BorderCollieHistory in Frameworks */,
+				BDCC00030000000000000003 /* BorderCollieSessions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -121,6 +123,7 @@
 			packageProductDependencies = (
 				BDCC00020000000000000001 /* BorderCollieQuota */,
 				BDCC00020000000000000002 /* BorderCollieHistory */,
+				BDCC00020000000000000003 /* BorderCollieSessions */,
 			);
 			productName = BorderCollie;
 			productReference = 9308148A2FF731D200A33BBB /* BorderCollie.app */;
@@ -200,6 +203,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				"zh-Hans",
 				Base,
 			);
 			mainGroup = 930814812FF731D200A33BBB;
@@ -603,6 +607,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */;
 			productName = BorderCollieHistory;
+		};
+		BDCC00020000000000000003 /* BorderCollieSessions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = BDCC00010000000000000001 /* XCLocalSwiftPackageReference "Packages/BorderCollieCore" */;
+			productName = BorderCollieSessions;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

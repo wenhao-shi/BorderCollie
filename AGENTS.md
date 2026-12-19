@@ -35,7 +35,13 @@
 
 ### Local Swift package
 
-Keep both library targets in `Packages/BorderCollieCore/Package.swift` independent. Use ordinary imports in the app. Keep UI frameworks, notifications, preferences, and polling loops in the app. See `docs/border-collie-core.md`.
+Keep all library targets in `Packages/BorderCollieCore/Package.swift` independent. Use ordinary imports in the app. Keep UI frameworks, notifications, preferences, and polling loops in the app. See `docs/border-collie-core.md`.
+
+#### BorderCollieSessions
+
+- `Packages/BorderCollieCore/Sources/BorderCollieSessions` reads `claude agents --json`, `orca agent list --environment local --json`, and the existing local Codex App Server. Use one Orca listing for local Codex and Antigravity chats. Track each chat by agent and Orca session ID. Skip titles and replies. For the shared server, read loaded TUI threads only. Never resume a thread or retain its preview. Use synthetic sessions in tests.
+- `BorderCollie/SessionMonitor.swift` and `BorderCollie/SessionMenu.swift` own the independent opt-in loops, alerts, and menu. Keep session monitoring independent of quota and history. Any session that needs user input takes priority over running sessions across all sources.
+- Keep session metadata in memory. Never infer permission from a tool call or an unspecified wait. See `docs/live-agent-board-feasibility.md` before adding sources.
 
 #### BorderCollieQuota
 
@@ -83,7 +89,7 @@ Keep both library targets in `Packages/BorderCollieCore/Package.swift` independe
 
 ## Common Commands
 
-Run the quota and history tests without launching the app.
+Run the session, quota, and history tests without launching the app.
 
 ```sh
 swift test --package-path Packages/BorderCollieCore

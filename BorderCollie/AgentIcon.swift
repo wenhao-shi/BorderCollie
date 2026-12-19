@@ -1,3 +1,4 @@
+import BorderCollieSessions
 import SwiftUI
 
 /// Brand icon for a tracked agent.
@@ -44,15 +45,42 @@ struct AgentIconView: View {
     }
 }
 
-extension NSImage {
-    /// Status-bar icon, sized to the menu bar and marked as a template so macOS
-    /// inverts it with the menu bar appearance.
-    static let borderCollieMenuBarIcon: NSImage = {
-        guard let image = NSImage(resource: .menuBarIcon).copy() as? NSImage else {
-            return NSImage()
+enum MenuDog: CaseIterable {
+    case idle, running, attention, resting
+
+    static func pose(boards: [SessionBoard], lowQuota: Bool) -> Self {
+        let sessions = boards.flatMap { $0.sessions ?? [] }
+        if sessions.contains(where: { $0.status.waitsForUser }) { return .attention }
+        if sessions.contains(where: { $0.status == .running }) { return .running }
+        return lowQuota ? .resting : .idle
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .idle: "BorderCollie"
+        case .running: "Running"
+        case .attention: "Needs attention"
+        case .resting: "Low quota"
         }
+    }
+
+    private var resource: ImageResource {
+        switch self {
+        case .idle: .menuDogIdle
+        case .running: .menuDogRunning
+        case .attention: .menuDogAttention
+        case .resting: .menuDogResting
+        }
+    }
+
+    @MainActor
+    private static let icons = Dictionary(uniqueKeysWithValues: allCases.map { pose in
+        let image = NSImage(resource: pose.resource)
         image.size = NSSize(width: 18, height: 18)
         image.isTemplate = true
-        return image
-    }()
+        return (pose, image)
+    })
+
+    @MainActor
+    var icon: NSImage { Self.icons[self]! }
 }

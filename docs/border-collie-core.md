@@ -1,6 +1,6 @@
 # BorderCollieCore
 
-[Roadmap item 2](roadmap.md#2-extract-bordercolliecore) keeps the macOS app in Xcode and puts two independent libraries in [one local Swift package](../Packages/BorderCollieCore/Package.swift). Each library has a Swift Testing target. Neither library depends on the app or the other library.
+[Roadmap item 2](roadmap.md#2-extract-bordercolliecore) keeps the macOS app in Xcode and puts three independent libraries in [one local Swift package](../Packages/BorderCollieCore/Package.swift). Each library has a Swift Testing target. Each library builds independently of the app and the other libraries.
 
 ## What the app owns
 
@@ -20,11 +20,15 @@ The library maps [SubscriptionQuota](../Packages/BorderCollieCore/Sources/Border
 
 [UsageAggregate.preview](../Packages/BorderCollieCore/Sources/BorderCollieHistory/UsageAggregate+Preview.swift) builds the sample in memory. The dashboard uses the sample in previews and app-hosted unit tests so it can open without reading real histories.
 
+## BorderCollieSessions
+
+[ClaudeSessionSource](../Packages/BorderCollieCore/Sources/BorderCollieSessions/ClaudeSessionSource.swift) reads the local CLI. [CodexSessionSource](../Packages/BorderCollieCore/Sources/BorderCollieSessions/CodexSessionSource.swift) checks loaded CLI threads on an existing local server. [OrcaSessionSource](../Packages/BorderCollieCore/Sources/BorderCollieSessions/OrcaSessionSource.swift) reads local Codex and Antigravity chat states in one Orca query. [SessionBoard](../Packages/BorderCollieCore/Sources/BorderCollieSessions/AgentSession.swift) tracks new permission prompts and Orca requests for attention. [SessionMonitor](../BorderCollie/SessionMonitor.swift) owns each provider’s switch, polling loop, and notifications. See the [session board review](live-agent-board-feasibility.md) for the supported fields and limits.
+
 ## Future processes
 
-Keep both libraries in the app process. The [Claude](../Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeUsageRequestGate.swift) and [Antigravity](../Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityUsageRequestGate.swift) gates hold state in process memory. A second process would have independent gates. A history query can write to disk because the store migrates on open and `aggregate` calls `prepareIfNeeded` to replace the pricing catalog.
+Keep polling in the app process. The [Claude](../Packages/BorderCollieCore/Sources/BorderCollieQuota/ClaudeUsageRequestGate.swift) and [Antigravity](../Packages/BorderCollieCore/Sources/BorderCollieQuota/AntigravityUsageRequestGate.swift) gates hold state in process memory. A second process would have independent gates. A history query can write to disk because the store migrates on open and `aggregate` calls `prepareIfNeeded` to replace the pricing catalog.
 
-When roadmap items 3 and 4 define hook events and snapshots, put the shared values and codecs in a separate product without either backend. The CLI must ask the running app or report the age of a saved snapshot.
+Keep future CLI snapshot types independent of provider access. The CLI must ask the running app or report the age of a saved snapshot.
 
 ## Verification
 

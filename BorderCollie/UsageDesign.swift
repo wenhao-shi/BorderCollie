@@ -10,6 +10,9 @@ enum UsageDesign {
     /// Three radii, one per nesting depth. `inline` is for things that sit
     /// inside a card (chips, tooltips), `card` for a card, `container` for a
     /// panel that holds cards.
+    static let sessionIconSize: CGFloat = 16
+    static let lowQuotaThreshold = 10.0
+
     enum Radius {
         static let inline: CGFloat = 6
         static let card: CGFloat = 10
@@ -86,7 +89,7 @@ struct MetricTile: View {
 extension Double {
     var quotaTint: Color {
         switch self {
-        case let remaining where remaining <= 10: .red
+        case let remaining where remaining <= UsageDesign.lowQuotaThreshold: .red
         case let remaining where remaining <= 25: .orange
         default: .accentColor
         }
