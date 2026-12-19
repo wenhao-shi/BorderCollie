@@ -335,25 +335,29 @@ struct UsageEvaluationAggregator: Sendable {
     }
 }
 
-actor EvaluationRunsBackend {
+public actor EvaluationRunsBackend {
     private let store: UsageAnalyticsStore
     private let usageBackend: UsageAnalyticsBackend
     private let aggregator = UsageEvaluationAggregator()
+
+    public static func live() throws -> EvaluationRunsBackend {
+        try EvaluationRunsBackend(store: UsageAnalyticsStore())
+    }
 
     init(store: UsageAnalyticsStore) {
         self.store = store
         usageBackend = UsageAnalyticsBackend(store: store)
     }
 
-    func refreshUsage() async throws -> UsageImportReport {
+    public func refreshUsage() async throws -> UsageImportReport {
         try await usageBackend.refresh()
     }
 
-    func runs() async throws -> [EvaluationRun] {
+    public func runs() async throws -> [EvaluationRun] {
         try await store.evaluationRuns()
     }
 
-    func start(name: String, at date: Date = Date()) async throws -> EvaluationRun {
+    public func start(name: String, at date: Date = Date()) async throws -> EvaluationRun {
         let milliseconds = UsageEpoch.milliseconds(date)
         return try await store.createEvaluationRun(
             name: name,
@@ -363,7 +367,7 @@ actor EvaluationRunsBackend {
         )
     }
 
-    func createPast(name: String, interval: DateInterval, now: Date = Date()) async throws -> EvaluationRun {
+    public func createPast(name: String, interval: DateInterval, now: Date = Date()) async throws -> EvaluationRun {
         _ = try await refreshUsage()
         let run = try await store.createEvaluationRun(
             name: name,
@@ -376,7 +380,7 @@ actor EvaluationRunsBackend {
         return run
     }
 
-    func stop(id: String, at date: Date = Date()) async throws {
+    public func stop(id: String, at date: Date = Date()) async throws {
         try await store.finishEvaluationRun(id: id, endedAtMilliseconds: UsageEpoch.milliseconds(date))
         var refreshError: Error?
         do {
@@ -393,7 +397,7 @@ actor EvaluationRunsBackend {
         if let refreshError { throw refreshError }
     }
 
-    func report(runID: String, endingAt date: Date = Date()) async throws -> UsageEvaluationReport? {
+    public func report(runID: String, endingAt date: Date = Date()) async throws -> UsageEvaluationReport? {
         guard let run = try await store.evaluationRuns().first(where: { $0.id == runID }),
               let interval = run.interval(endingAt: date)
         else {
@@ -413,11 +417,11 @@ actor EvaluationRunsBackend {
         )
     }
 
-    func replaceSessionKeys(runID: String, sessionKeys: Set<String>) async throws {
+    public func replaceSessionKeys(runID: String, sessionKeys: Set<String>) async throws {
         try await store.replaceEvaluationSessionKeys(runID: runID, sessionKeys: sessionKeys)
     }
 
-    func delete(runID: String) async throws {
+    public func delete(runID: String) async throws {
         try await store.deleteEvaluationRun(id: runID)
     }
 

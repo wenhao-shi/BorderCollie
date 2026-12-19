@@ -1,3 +1,4 @@
+import BorderCollieHistory
 import Charts
 import SwiftUI
 

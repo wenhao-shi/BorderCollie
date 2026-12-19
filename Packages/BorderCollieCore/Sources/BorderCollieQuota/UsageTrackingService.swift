@@ -1,9 +1,16 @@
 import Foundation
 
-protocol UsageTrackingService: Sendable {
+public protocol UsageTrackingService: Sendable {
     var toolID: String { get }
 
     func getSubscriptionQuota() async -> SubscriptionQuota
+}
+
+public enum QuotaServices {
+    public static let codex: any UsageTrackingService = CodexQuotaService.live
+    public static let claudeCode: any UsageTrackingService = ClaudeQuotaService.live
+    public static let antigravity: any UsageTrackingService = AntigravityQuotaService.live
+    public static let claudeRefreshInterval = ClaudeUsageRequestGate.minimumRefreshInterval
 }
 
 protocol UsageHTTPClient: Sendable {

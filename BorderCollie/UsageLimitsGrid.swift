@@ -1,3 +1,4 @@
+import BorderCollieQuota
 import SwiftUI
 
 /// Column-aligned usage rows: label, remaining percentage, reset time, with an

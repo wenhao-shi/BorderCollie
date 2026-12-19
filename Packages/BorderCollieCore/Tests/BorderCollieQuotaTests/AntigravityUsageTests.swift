@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 import Testing
-@testable import BorderCollie
+@testable import BorderCollieQuota
 
 struct AntigravityUsageTests {
     // MARK: - Response

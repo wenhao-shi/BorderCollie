@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 import Testing
-@testable import BorderCollie
+@testable import BorderCollieHistory
 
 struct AntigravityUsageImporterTests {
     @Test func readsTranscriptTokensFromBothRootsAndIgnoresTheFullCopy() throws {

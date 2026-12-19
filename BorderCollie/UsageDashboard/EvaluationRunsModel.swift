@@ -1,3 +1,4 @@
+import BorderCollieHistory
 import Combine
 import Foundation
 
@@ -21,8 +22,7 @@ final class EvaluationRunsModel: ObservableObject {
 
     static func live() -> EvaluationRunsModel {
         do {
-            let store = try UsageAnalyticsStore()
-            return EvaluationRunsModel(backend: EvaluationRunsBackend(store: store))
+            return EvaluationRunsModel(backend: try EvaluationRunsBackend.live())
         } catch {
             return EvaluationRunsModel(
                 backend: nil,
@@ -48,7 +48,7 @@ final class EvaluationRunsModel: ObservableObject {
         defer { isRefreshing = false }
         do {
             let importReport = try await backend.refreshUsage()
-            importIssues = importReport.agents.flatMap(\.issues)
+            importIssues = importReport.issues
             runs = try await backend.runs()
             if let selectedRunID {
                 await loadReport(runID: selectedRunID)

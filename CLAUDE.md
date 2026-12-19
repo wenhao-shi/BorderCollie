@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `AGENTS.md` is the authoritative project guide: per-file map, product standards (refresh cadence, display rules), symptom→cause→fix pitfalls, and technical decision records. This file covers only what isn't there — verified commands and the cross-file architecture. When a *standard* or *decision* changes, update `AGENTS.md`, not this file.
 
-Design docs are load-bearing, not background reading: `docs/tracker_design.md` before adding a tracker, `docs/menubar-item-design.me` before touching the menu-bar surface, `docs/usage-dashboard-design.md` before changing import, pricing, or aggregation semantics.
+Design docs are load-bearing, not background reading: `docs/tracker_design.md` before adding a tracker, `docs/menubar-item-design.md` before touching the menu-bar surface, `docs/usage-dashboard-design.md` before changing import, pricing, or aggregation semantics.
 
 ## Commands
 
@@ -18,7 +18,9 @@ xcodebuild build-for-testing -project BorderCollie.xcodeproj -scheme BorderColli
   CODE_SIGNING_ALLOWED=NO
 ```
 
-Tests are Swift Testing in an app-hosted bundle (`TEST_HOST` = `BorderCollie.app`), so running them launches the app process. After `build-for-testing`:
+Run `swift test --package-path Packages/BorderCollieCore` for provider and history tests. To run one test, append `--filter pricingUsesEffectiveRuleCacheClassesAndLongContextModifier`. For app tests, follow [the verification steps](docs/border-collie-core.md#verification).
+
+The example below predates the package. For an app-hosted test, replace the old `UsageDashboardTests` identifiers with a suite and method from `BorderCollieTests`.
 
 ```sh
 # one test — the trailing () is REQUIRED
@@ -39,7 +41,9 @@ Never run the bare test action (`-only-testing` omitted) casually: it pulls in `
 
 They share the SwiftUI shell (`ContentView.swift` sidebar) and nothing else. Do not join them — different data models, different refresh lifecycles, different privacy rules.
 
-**1. Live subscription quota** (polled, ephemeral, no persistence)
+**1. Live subscription quota**
+
+`BorderCollieQuota` owns provider calls and forecast rules. The app owns `QuotaMonitor`, saved samples, and alert delivery.
 
 ```
 UsageTrackerView / AgentUsageMenuBarView
@@ -49,9 +53,11 @@ UsageTrackerView / AgentUsageMenuBarView
   → *CredentialResolver + *UsageClient              → SubscriptionQuota
 ```
 
-Every provider normalizes to `SubscriptionQuota` / `QuotaTier.utilization` (provider-reported **consumed** percent). The window and the menu bar are separate view models over the same services, so a provider gets polled twice — which is why Claude's throttle lives in a process-wide actor, `ClaudeUsageRequestGate` (`ClaudeUsageRequestGate.swift:12-13`: 60s minimum interval, ≥300s cooldown after 429) rather than in either view model. Adding a rate-limited provider means adding a gate, not slowing a timer.
+Each provider reports consumed usage in `QuotaTier.utilization`. Both views share a single loop per provider through `QuotaMonitor`. Keep the process-wide request gates in `BorderCollieQuota`.
 
-**2. Historical usage analytics** (`BorderCollie/UsageDashboard/`, imported, persisted, local SQLite)
+**2. Historical usage analytics**
+
+`BorderCollieHistory` owns the SQLite store and both backends. The views and view models remain in `BorderCollie/UsageDashboard/`.
 
 ```
 {ClaudeCode,Codex,Antigravity}UsageImporter   incremental, checkpointed by byte offset
@@ -65,14 +71,14 @@ DB: `~/Library/Application Support/BorderCollie/usage-analytics.sqlite3` (0700 d
 
 Two properties worth knowing before changing this layer:
 
-- `UsageAnalyticsBackend.refresh()` reprices **every event in the store**, not just newly imported ones (`UsageAnalyticsBackend.swift:375-377` calls `store.events()` with no interval). Cost is O(total history) per refresh, which is why refresh is user/screen-driven and never joins the 30-second quota loop.
-- Importers are per-source and fail independently — an importer error is captured as a `UsageImportIssue` in the report and the other agents still commit (`UsageAnalyticsBackend.swift:358-372`). A single corrupt session file should never take down the dashboard.
+- `UsageAnalyticsBackend.refresh()` reprices **every event in the store**, not just newly imported ones (`UsageAnalyticsBackend.swift` calls `store.events()` with no interval). Cost is O(total history) per refresh, which is why refresh is user/screen-driven and never joins the 30-second quota loop.
+- Importers are per-source and fail independently — an importer error is captured as a `UsageImportIssue` in the report and the other agents still commit (`UsageAnalyticsBackend.swift`). A single corrupt session file should never take down the dashboard.
 
 ## Test and preview seams
 
 Everything provider-touching or disk-touching is injectable; use these rather than mocking at the view layer.
 
-- Network: `UsageHTTPClient` protocol (`UsageTrackingService.swift:9`) — pass a stub returning `(Data, HTTPURLResponse)`.
+- Network: `UsageHTTPClient` protocol (`UsageTrackingService.swift`) — pass a stub returning `(Data, HTTPURLResponse)`.
 - Store: `UsageAnalyticsStore(databaseURL:)` — point at a temp dir; never let a test open the default path.
 - Pipeline: `UsageAnalyticsBackend(importers:)` — inject synthetic importers.
 - Importer source roots are env-overridable (`UsageSourceLocations` in `UsageImporters.swift`), which is how you point a real importer at fixtures: `CLAUDE_CONFIG_DIR`, `CODEX_HOME`. Antigravity has no such variable; pass `AntigravityUsageImporter(roots:)`.

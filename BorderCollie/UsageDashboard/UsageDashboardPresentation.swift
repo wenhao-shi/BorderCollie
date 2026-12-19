@@ -1,3 +1,4 @@
+import BorderCollieHistory
 import Foundation
 
 enum UsageChartMetric: String, CaseIterable, Identifiable {

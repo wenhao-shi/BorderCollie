@@ -317,12 +317,16 @@ struct UsageAggregator: Sendable {
     }
 }
 
-actor UsageAnalyticsBackend {
+public actor UsageAnalyticsBackend {
     private let store: UsageAnalyticsStore
     private let importers: [any UsageSourceImporter]
     private let pricingEngine: UsagePricingEngine
     private let aggregator = UsageAggregator()
     private var isPrepared = false
+
+    public static func live() throws -> UsageAnalyticsBackend {
+        try UsageAnalyticsBackend(store: UsageAnalyticsStore())
+    }
 
     init(
         store: UsageAnalyticsStore,
@@ -338,7 +342,7 @@ actor UsageAnalyticsBackend {
         self.pricingEngine = pricingEngine
     }
 
-    func refresh() async throws -> UsageImportReport {
+    public func refresh() async throws -> UsageImportReport {
         try await prepareIfNeeded()
         var reports: [UsageAgentImportReport] = []
         for importer in importers {
@@ -377,7 +381,7 @@ actor UsageAnalyticsBackend {
         return UsageImportReport(agents: reports, finishedAtMilliseconds: UsageEpoch.milliseconds(Date()))
     }
 
-    func aggregate(
+    public func aggregate(
         range: UsageDateRange,
         agents: Set<UsageAgent> = Set(UsageAgent.allCases),
         endingAt date: Date = Date(),

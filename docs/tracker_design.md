@@ -1,18 +1,10 @@
 # Usage Tracker Design
 
-This document describes the design of BorderCollie's usage tracking feature and
-the standards future trackers should follow. The current implementation tracks
-Codex, Claude Code, and Antigravity usage. Future trackers should preserve
-the same user experience and normalized quota model while isolating each agent's
-credential and API details.
+This document describes the design of BorderCollie's usage tracking feature and the standards future trackers should follow. The current implementation tracks Codex, Claude Code, and Antigravity usage. Future trackers should preserve the same user experience and normalized quota model while isolating each agent's credential and API details.
 
-For detailed menu-bar interaction and visual rules, read
-`docs/menubar-item-design.me`.
+For detailed menu-bar interaction and visual rules, read `docs/menubar-item-design.md`.
 
-Historical token and API-equivalent cost analytics are a separate feature with
-a different data model and refresh lifecycle. Read
-`docs/usage-dashboard-design.md` and `docs/usage-dashboard-plan.md` before
-changing or implementing that dashboard.
+Historical token and API-equivalent cost analytics are a separate feature with a different data model and refresh lifecycle. Read `docs/usage-dashboard-design.md` and `docs/usage-dashboard-plan.md` before changing or implementing that dashboard.
 
 ## Goals
 
@@ -30,127 +22,83 @@ changing or implementing that dashboard.
 
 The `Live quota` screen defines the product standard for future trackers:
 
-- The sidebar contains a single `Live quota` destination, not one tab per
-  tracker. Every tracked provider is a section on that one page, in product
-  order: Codex, Claude Code, Antigravity. Comparing two providers should not cost a
-  navigation.
-- Each section keeps its own view model, poll cadence, and failure state. One
-  provider being signed out or rate-limited must never blank another. Do not
-  merge them behind a single request or a single loading flag.
-- The detail window header title is `Live quota`; the section header carries the
-  tracker name and brand icon.
+- The sidebar contains a single `Live quota` destination, not one tab per tracker. Every tracked provider is a section on that one page, in product order: Codex, Claude Code, Antigravity. Comparing two providers should not cost a navigation.
+- Each section keeps its own view model, poll cadence, and failure state. One provider being signed out or rate-limited must never blank another. Do not merge them behind a single request or a single loading flag.
+- The detail window header title is `Live quota`; the section header carries the tracker name and brand icon.
 - Do not repeat a tracker name as a large heading in the detail body.
-- Auth implementation details are not shown in any user-facing string, in the
-  happy path or in an error. "Not signed in to Codex", never "No Codex OAuth
-  credentials found".
+- Auth implementation details are not shown in any user-facing string, in the happy path or in an error. "Not signed in to Codex", never "No Codex OAuth credentials found".
 - Usage percentages and progress bars represent usage remaining.
-- The page is a grouped `Form` that fills its pane, one `Section` per tracker.
-  The section header carries the agent's brand icon and name; the footer carries
-  extra-usage and the updated timestamp. Do not lay a tracker out as a
-  fixed-width card pinned to the top-left corner — the pane is as wide as the
-  Usage dashboard's.
-- The toolbar Refresh refreshes every tracker. A tracker in a failure state also
-  offers its own Refresh inline, where its message is.
+- The page is a grouped `Form` that fills its pane, one `Section` per tracker. The section header carries the agent's brand icon and name; the footer carries extra-usage and the updated timestamp. Do not lay a tracker out as a fixed-width card pinned to the top-left corner — the pane is as wide as the Usage dashboard's.
+- The toolbar Refresh refreshes every tracker. A tracker in a failure state also offers its own Refresh inline, where its message is.
 - Each usage window is shown as:
   - A human label, such as `5h` or `7d`.
   - Remaining percentage, derived from the provider-reported used value.
-  - An absolute reset time. See
-    `docs/claude-oauth-refresh-and-usage-ui.md` for the precision rules.
-  - A native SwiftUI `ProgressView` bar, tinted by `Double.quotaTint` so a bar
-    near its limit reads differently from an idle one. Colour reinforces the
-    percentage text and is never the only channel carrying the value.
-- The window and the menu bar use different layouts on purpose: a 360-point
-  popover and a full-width pane do not want the same one. The window uses the
-  `Form`; the menu bar uses the compact `UsageLimitsGrid`. What must not drift is
-  the *wording*, which lives on `UsageLimitDisplay` (`percentageText`,
-  `resetLabel(for:)`) — put any new user-facing string there, not in a view.
-- Unavailable states are `ContentUnavailableView` with a Refresh action, never a
-  bare headline-plus-body stack.
-- The updated timestamp is static for a given query result. It updates only when
-  a refresh succeeds or fails with a new `queriedAt` value.
+  - An absolute reset time. See `docs/claude-oauth-refresh-and-usage-ui.md` for the precision rules.
+  - A `QuotaProgressBar` that shows remaining quota as a fill and remaining time as a mark. The percentage text carries the same quota value.
+- The window and the menu bar use different layouts on purpose: a 360-point popover and a full-width pane do not want the same one. The window uses the `Form`; the menu bar uses the compact `UsageLimitsGrid`. What must not drift is the *wording*, which lives on `UsageLimitDisplay` (`percentageText`, `resetLabel(for:)`) — put any new user-facing string there, not in a view.
+- Unavailable states are `ContentUnavailableView` with a Refresh action, never a bare headline-plus-body stack.
+- The updated timestamp is static for a given query result. It updates only when a refresh succeeds or fails with a new `queriedAt` value.
 - Manual refresh lives in the top toolbar, not inside the content card.
 - Auto refresh runs every 30 seconds by default.
-- Claude Code auto refresh uses a 60-second cadence because its OAuth usage
-  endpoint rate-limits more aggressive polling.
-- Antigravity polls every 60 seconds, but a shared gate starts its CLI at most
-  every 5 minutes.
+- Claude Code auto refresh uses a 60-second cadence because its OAuth usage endpoint rate-limits more aggressive polling.
+- Antigravity polls every 60 seconds, but a shared gate starts its CLI at most every 5 minutes.
 - Xcode previews must not run live credential or network queries.
 
 The menu-bar companion follows the same usage semantics in a compact format:
 
 - The menu-bar item is a SwiftUI `MenuBarExtra` with `.window` style.
-- Closing the main window keeps the process alive as a menu-bar companion and
-  hides the Dock icon until **Open BorderCollie** or a Dock reopen restores it.
-- The popup queries on open and refreshes every 30 seconds while visible.
-- Claude Code network calls inside that loop are gated to about once every
-  60 seconds and back off for at least five minutes after HTTP 429.
-- A compact row is shown for each tracked agent, ordered `Codex`, `Claude Code`,
-  then `Antigravity`.
+- Closing the main window keeps the process alive as a menu-bar companion and hides the Dock icon until **Open BorderCollie** or a Dock reopen restores it.
+- The popup uses the readings from `QuotaMonitor` and starts any missing loops when it opens.
+- Claude Code network calls inside that loop are gated to about once every 60 seconds and back off for at least five minutes after HTTP 429.
+- A compact row is shown for each tracked agent, ordered `Codex`, `Claude Code`, then `Antigravity`.
 - Codex compact format: `5h: 80% | 7d: 90%`.
-- Claude Code compact format: `5h: 52% | 7d: 36% | Fable: 70%`, followed by
-  any other model-scoped weekly windows.
+- Claude Code compact format: `5h: 52% | 7d: 36% | Fable: 70%`, followed by any other model-scoped weekly windows.
 - Compact percentages are usage remaining, rounded to whole percentages.
 - Missing compact tiers show `--`.
-- Detailed menu-bar UI and row-state rules live in
-  `docs/menubar-item-design.me`.
+- Detailed menu-bar UI and row-state rules live in `docs/menubar-item-design.md`.
 
 The live-quota UI is implemented in:
 
 - `BorderCollie/ContentView.swift` — sidebar destination.
-- `BorderCollie/LiveQuotaView.swift` — the page, the `LiveQuotaTracker`
-  descriptors, and each tracker's `UsageTrackerCopy`.
-- `BorderCollie/CodexUsageDisplay.swift`,
-  `ClaudeUsageDisplay.swift` — per-provider row labels and limit mapping.
+- `BorderCollie/LiveQuotaView.swift` — the page, the `LiveQuotaTracker` descriptors, and each tracker's `UsageTrackerCopy`.
+- The three `*UsageDisplay.swift` files in [BorderCollieQuota](../Packages/BorderCollieCore/Sources/BorderCollieQuota) map tiers to rows. Both views use the same remaining percentages.
 
 ## Architecture Overview
 
-The current tracker implementation has six layers:
+The app imports `BorderCollieQuota` from [BorderCollieCore](border-collie-core.md). The module owns providers, quota values, display rules, and forecasts. The app owns view state, refresh loops, and notifications.
 
 1. **Root navigation**
    - `ContentView` owns sidebar selection.
    - `Live quota` is one stable sidebar destination for every tracker.
 
 2. **Tracker view**
-   - `LiveQuotaView` owns page layout, the toolbar refresh that fans out to
-     every tracker, preview safety, and one refresh loop per tracker at that
-     tracker's cadence.
-   - `LiveQuotaTracker` carries a provider's identity, service, limit mapping,
-     cadence, and copy. Adding a tracker means adding a descriptor and a section,
-     not a new page.
+   - `LiveQuotaView` owns the page layout and toolbar refresh. `QuotaMonitor` shares one loop per enabled tracker between the window and menu bar.
+   - `LiveQuotaTracker` carries a provider's identity, service, limit mapping, cadence, and copy. Adding a tracker means adding a descriptor and a section, not a new page.
    - The view does not parse provider responses and does not read credentials.
 
 3. **View model**
-   - `UsageTrackerViewModel` owns loading state and the latest
-     `SubscriptionQuota`.
-   - It prevents overlapping refreshes with `guard !isLoading`.
+   - `UsageTrackerViewModel` owns loading state and the latest `SubscriptionQuota`.
+   - Calls to `refresh()` reuse the active task.
    - It wraps the whole refresh operation in a 20-second timeout.
 
 4. **Menu-bar companion**
    - `AgentUsageMenuBarView` renders the compact popup.
-   - `MenuBarUsageViewModel` refreshes all configured agents concurrently,
-     prevents overlapping refreshes, and maps each provider result into an
-     independent row state.
-   - `UsageQuotaQuery` provides the shared 20-second timeout wrapper used by
-     both tracker pages and menu-bar rows.
+   - `MenuBarUsageViewModel` refreshes all configured agents concurrently, prevents overlapping refreshes, and maps each provider result into an independent row state.
+   - `UsageQuotaQuery` provides the shared 20-second timeout wrapper used by both tracker pages and menu-bar rows.
 
 5. **Quota service**
    - Provider services coordinate credential lookup and quota querying.
-   - It converts credential states into normalized `SubscriptionQuota` errors.
+   - `QuotaServices` exposes each live provider as `any UsageTrackingService`. Keep credential types and clients internal.
 
 6. **Provider-specific resolver/client**
-   - `CodexCredentialResolver` reads Codex credentials from Keychain first and
-     then `~/.codex/auth.json`.
-   - `CodexUsageClient` queries the Codex quota endpoint and maps the response
-     into normalized tiers.
+   - `CodexCredentialResolver` reads Codex credentials from Keychain first and then `~/.codex/auth.json`.
+   - `CodexUsageClient` queries the Codex quota endpoint and maps the response into normalized tiers.
 
-Future trackers should follow this layering even if their implementation files
-are initially provider-specific.
+Future trackers should follow this layering even if their implementation files are initially provider-specific.
 
 ## Normalized Data Model
 
-The shared normalized model lives in `CodexUsageModels.swift` today. Some names
-remain Codex-oriented from the first tracker, but the shapes are shared by
-Codex and Claude Code.
+The shared normalized model lives in `CodexUsageModels.swift` today. Some names remain Codex-oriented from the first tracker, but the shapes are shared by Codex and Claude Code.
 
 ### `CredentialStatus`
 
@@ -169,9 +117,7 @@ Represents one quota window:
 - `utilization`: provider-reported used percentage, where `80` means 80% used.
 - `resetsAt`: reset timestamp as an ISO 8601 string when available.
 
-Important: `utilization` stores used percentage, not remaining percentage. The
-display layer clamps it and derives the displayed remaining value as `100 -
-used`.
+Important: `utilization` stores used percentage, not remaining percentage. The display layer clamps it and derives the displayed remaining value as `100 - used`.
 
 ### `SubscriptionQuota`
 
@@ -184,8 +130,7 @@ Represents the result of a tracker query:
 - `tiers`: normalized quota windows.
 - `extraUsage`: reserved for tracker-specific supplemental data.
 - `error`: user-readable query or parsing failure.
-- `queriedAt`: Unix epoch milliseconds. The UI uses this for the static
-  "Updated at" timestamp.
+- `queriedAt`: Unix epoch milliseconds. The UI uses this for the static "Updated at" timestamp.
 
 ## Current Codex Implementation
 
@@ -206,8 +151,7 @@ Current safety rules:
 - Tokens are never passed to SwiftUI views.
 - Non-ChatGPT auth mode is treated as `notFound`.
 - Missing tokens are treated as `parseError`.
-- Tokens older than 8 days are marked `expired`, but the service may still try
-  a remote query before showing an expired-token error.
+- Tokens older than 8 days are marked `expired`, but the service may still try a remote query before showing an expired-token error.
 
 ### Remote Query
 
@@ -231,8 +175,7 @@ Current request behavior:
 
 Current response mapping:
 
-- `rate_limit.primary_window` and `rate_limit.secondary_window` become
-  `QuotaTier` values.
+- `rate_limit.primary_window` and `rate_limit.secondary_window` become `QuotaTier` values.
 - `used_percent` maps directly to `QuotaTier.utilization`.
 - `limit_window_seconds` maps to `QuotaTier.name`.
 - `reset_at` maps to ISO 8601 `QuotaTier.resetsAt`.
@@ -253,27 +196,9 @@ Unknown windows should be normalized using the current generic naming rule:
 
 ### Refresh Behavior
 
-Refresh behavior is split between the view and view model:
+`QuotaMonitor` starts one loop per enabled provider at launch by default. Codex polls every 30 seconds. Claude Code and Antigravity poll every 60 seconds. The provider gates still apply. If background checks are off, the loops stop when both views close.
 
-- `LiveQuotaView` starts every tracker's refresh automatically on page open.
-- `LiveQuotaView` runs one loop per tracker at that tracker's own cadence —
-  30 seconds for Codex, 60 for Claude Code — so a slow provider
-  cannot delay its neighbours' polls.
-- `LiveQuotaView` disables auto refresh in Xcode previews.
-- `UsageTrackerViewModel` ignores refresh requests while `isLoading` is true.
-- `UsageTrackerViewModel` times out the full refresh operation after 20 seconds.
-- The toolbar refresh button refreshes every tracker and remains available for
-  manual recovery; a failing tracker also offers an inline Refresh.
-- `MenuBarUsageViewModel` refreshes all tracked agents concurrently, ignores
-  overlapping refresh requests, and keeps previous row data visible while a
-  refresh is in flight.
-
-This combination prevents the old "query runs forever" failure mode while still
-making the feature automatic for normal use.
-
-- Claude Code uses a 60-second page auto-refresh interval and a shared
-  request gate so menu-bar 30-second ticks do not create a network call every
-  cycle.
+`UsageTrackerViewModel.refresh()` returns the current task if a query is in progress. Each query goes through `UsageQuotaQuery` with a 20-second deadline. Both views use the same view model for each tracker. See [Quota forecasts and alerts](quota-forecast.md) for sample storage and alert rules.
 
 ## Current Claude Code Implementation
 
@@ -284,8 +209,7 @@ Claude Code credential lookup is implemented in `ClaudeCredentialResolver`.
 Current lookup order:
 
 1. macOS Keychain generic password named `Claude Code-credentials`.
-2. `~/.claude/.credentials.json`, or `$CLAUDE_CONFIG_DIR/.credentials.json` when
-   set.
+2. `~/.claude/.credentials.json`, or `$CLAUDE_CONFIG_DIR/.credentials.json` when set.
 
 Current safety rules:
 
@@ -295,8 +219,7 @@ Current safety rules:
 - Tokens are never passed to SwiftUI views.
 - Missing `claudeAiOauth` is treated as `notFound`.
 - Missing or empty access tokens are treated as `parseError`.
-- Tokens past `expiresAt` are marked `expired`, but the service may still try a
-  remote query before showing an expired-token error.
+- Tokens past `expiresAt` are marked `expired`, but the service may still try a remote query before showing an expired-token error.
 
 ### Remote Query
 
@@ -324,8 +247,7 @@ Current response mapping:
 - `five_hour` becomes `five_hour`.
 - `seven_day` becomes `seven_day`.
 - `utilization` maps directly to `QuotaTier.utilization`.
-- `resets_at` is normalized to ISO 8601 without fractional seconds when parsing
-  succeeds.
+- `resets_at` is normalized to ISO 8601 without fractional seconds when parsing succeeds.
 
 Known Claude Code windows:
 
@@ -336,12 +258,7 @@ Known Claude Code windows:
 | `seven_day_fable` | `7d · Fable` |
 | `seven_day_<model>` | `7d · <Model>` |
 
-`5h`, `7d`, and `7d · Fable` are always listed (`--` when the response omits
-them); other model-scoped weekly windows appear only when reported. Model
-names from both the flat `seven_day_<model>` keys and the structured `limits`
-array (`kind: weekly_scoped`) are normalized by
-`ClaudeUsageLimitKind.normalizedModelName`, so `fable`, `claude-fable-5-2`, and
-`Claude Fable 5.2` all land on `seven_day_fable`; `limits` wins on conflict.
+`5h`, `7d`, and `7d · Fable` are always listed (`--` when the response omits them); other model-scoped weekly windows appear only when reported. Model names from both the flat `seven_day_<model>` keys and the structured `limits` array (`kind: weekly_scoped`) are normalized by `ClaudeUsageLimitKind.normalizedModelName`, so `fable`, `claude-fable-5-2`, and `Claude Fable 5.2` all land on `seven_day_fable`; `limits` wins on conflict.
 
 The compact menu-bar labels are `5h`, `7d`, `Fable`, then the model name.
 
@@ -350,19 +267,15 @@ The compact menu-bar labels are `5h`, `7d`, `Fable`, then the model name.
 
 Claude Code is the exception to the default 30-second product cadence:
 
-- The Claude Code detail page auto-refreshes every 60 seconds.
-- `ClaudeUsageRequestGate` shares one process-wide cache/cooldown across the
-  detail page and menu-bar popup.
+- `QuotaMonitor` refreshes Claude Code every 60 seconds.
+- `ClaudeUsageRequestGate` shares one process-wide cache/cooldown across the detail page and menu-bar popup.
 - Successful quota responses are reused for at least 60 seconds.
-- HTTP 429 starts a cooldown of at least 300 seconds. A positive `Retry-After`
-  header may extend that cooldown; `Retry-After: 0` is ignored.
-- While rate-limited, the gate prefers the last successful quota over a hard
-  error so the UI does not flap.
+- HTTP 429 starts a cooldown of at least 300 seconds. A positive `Retry-After` header may extend that cooldown; `Retry-After: 0` is ignored.
+- While rate-limited, the gate prefers the last successful quota over a hard error so the UI does not flap.
 
 ## Current Antigravity Implementation
 
-Antigravity is the one tracker that does not handle a token. It runs the
-provider's own CLI and parses the result:
+Antigravity is the one tracker that does not handle a token. It runs the provider's own CLI and parses the result:
 
 ```text
 agy usage --output-format json
@@ -373,25 +286,17 @@ agy usage --output-format json
 `AntigravitySignInProbe` runs before every launch and reads no secret:
 
 1. The login keychain must be unlocked; otherwise agy could raise a prompt.
-2. A generic password must exist with service `gemini` and account
-   `antigravity-unified` when `~/.gemini/antigravity-unified-session` exists
-   (and `AGY_UNIFIED_LOGIN` does not disable it), else `antigravity`. This is an
-   attributes-only lookup.
+2. A generic password must exist with service `gemini` and account `antigravity-unified` when `~/.gemini/antigravity-unified-session` exists (and `AGY_UNIFIED_LOGIN` does not disable it), else `antigravity`. This is an attributes-only lookup.
 3. Failing that, agy's token file under `~/.gemini/antigravity-cli` must exist.
 
-The item's creation date is part of the cache key, so replacing the login drops
-the cached reading. A switch that updates the item in place is picked up at the
-next 5-minute check.
+The item's creation date is part of the cache key, so replacing the login drops the cached reading. A switch that updates the item in place is picked up at the next 5-minute check.
 
 ### CLI Query
 
 - Requires agy 1.5.22 or newer. `agy --version` is cached per binary.
-- Looks for `agy` on `PATH`, then `~/.local/bin`, `/opt/homebrew/bin`, and
-  `/usr/local/bin`.
-- 30-second timeout, 512 KB output cap, null stdin, an empty working directory,
-  and `AGY_CLI_DISABLE_AUTO_UPDATE=true`.
-- The timeout exceeds the 20-second UI deadline on purpose: a slow cold start
-  completes in the background and fills the gate for the next poll.
+- Looks for `agy` on `PATH`, then `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
+- 30-second timeout, 512 KB output cap, null stdin, an empty working directory, and `AGY_CLI_DISABLE_AUTO_UPDATE=true`.
+- The timeout exceeds the 20-second UI deadline on purpose: a slow cold start completes in the background and fills the gate for the next poll.
 
 ### Response Mapping
 
@@ -409,30 +314,26 @@ next 5-minute check.
 
 ### Refresh And Failure
 
-- `AntigravityUsageRequestGate` reuses a success for 5 minutes, retries a failure
-  after 60 seconds (5 minutes when rate limited), and shares one in-flight query.
+- `AntigravityUsageRequestGate` reuses a success for 5 minutes, retries a failure after 60 seconds (5 minutes when rate limited), and shares one in-flight query.
 - A failed check keeps showing the last reading for up to 15 minutes.
 - A missing or outdated CLI is rechecked on every poll, since that is cheap.
 - Failure copy is fixed text. agy's output is never shown.
 
 ## Reusable Parts
 
-These parts should be reused for future trackers as-is or extracted into shared
-types when the second tracker is implemented.
+Use the shared types for each new tracker.
 
 ### UI Pattern
 
 Reuse the current tracker detail pattern:
 
-- Tracker name as `navigationTitle`, not as a heading in the body.
-- Toolbar refresh button with `arrow.clockwise`, swapping to a `ProgressView`
-  while the query is in flight.
-- Fixed 30-second auto refresh loop.
+- Tracker name in the section header on `Live quota`.
+- Toolbar refresh button with `arrow.clockwise`, swapping to a `ProgressView` while the query is in flight.
+- One shared refresh loop per provider at the cadence in `LiveQuotaTracker`.
 - Grouped `Form` showing remaining percentages, filling the pane.
-- Native `ProgressView` bars, threshold-tinted.
+- Shared `QuotaProgressBar` bars with the threshold tint.
 - Static `Updated at <time>` timestamp in the section footer.
-- Every radius, spacing value, and metric font from `UsageDesign`; no new
-  literals.
+- Every radius, spacing value, and metric font from `UsageDesign`; no new literals.
 - Preview with mock quota data and auto refresh disabled.
 
 For the menu bar, reuse the compact companion pattern:
@@ -440,8 +341,7 @@ For the menu bar, reuse the compact companion pattern:
 - `MenuBarExtra` with the `MenuBarIcon` asset as a template image.
 - `.menuBarExtraStyle(.window)` for room to show row states.
 - One compact row per tracker.
-- Provider-specific compact formatter functions near each provider's display
-  helpers.
+- Provider-specific compact formatter functions near each provider's display helpers.
 
 ### Display Semantics
 
@@ -449,14 +349,10 @@ Reuse these rules:
 
 - Show remaining percentage.
 - Store provider-reported used percentage in the data model.
-- Clamp the provider-reported used percentage to `0...100`, then derive
-  remaining as `100 - used` in shared display policy.
+- Clamp the provider-reported used percentage to `0...100`, then derive remaining as `100 - used` in shared display policy.
 - Use monospaced digits for percentages and reset values.
-- Show absolute reset times, never countdowns: a countdown is correct only at
-  the instant it renders.
-- Choose reset precision by distance to the reset, not by window length. One
-  rule in `UsageResetFormatting` covers every tracker; do not add per-window
-  formatting styles.
+- Show absolute reset times, never countdowns: a countdown is correct only at the instant it renders.
+- Choose reset precision by distance to the reset, not by window length. One rule in `UsageResetFormatting` covers every tracker; do not add per-window formatting styles.
 - Do not show credential details in any user-facing string.
 - Compact menu-bar summaries should use whole-number remaining percentages.
 - Numbers that change on refresh use `.contentTransition(.numericText())`.
@@ -470,8 +366,7 @@ Reuse these rules:
 - A full query should have an overall timeout.
 - Query results should update the view through a normalized quota object.
 - Preview initialization should support injecting sample quota data.
-- Menu-bar refresh should keep previous row text visible while a new refresh is
-  in progress.
+- Menu-bar refresh should keep previous row text visible while a new refresh is in progress.
 
 ### Test Structure
 
@@ -479,8 +374,7 @@ Reuse the current testing style:
 
 - Unit tests for response normalization.
 - Unit tests for credential parsing.
-- Unit tests for display clamping, inversion, and formatting of remaining
-  percentage.
+- Unit tests for display clamping, inversion, and formatting of remaining percentage.
 - Tests for reset formatting.
 - Tests for compact menu-bar summary strings and row-state mapping.
 - Capturing fake HTTP clients instead of real network calls.
@@ -535,15 +429,13 @@ Tracker-specific display labels may differ, but the display layout should not.
 Examples:
 
 - Codex and Claude Code use `5h` and `7d`.
-- A future tracker may use labels like `Daily`, `Monthly`, `Requests`, or
-  `Credits`, depending on the provider contract.
+- A future tracker may use labels like `Daily`, `Monthly`, `Requests`, or `Credits`, depending on the provider contract.
 
 Prefer short labels that fit in one row.
 
 ## Shared Tracker Abstraction
 
-The second tracker introduced the small shared abstraction below instead of
-duplicating Codex-specific files with only names changed.
+The second tracker introduced the small shared abstraction below instead of duplicating Codex-specific files with only names changed.
 
 Recommended shared types:
 
@@ -563,9 +455,8 @@ struct UsageTrackerDescriptor: Identifiable, Sendable {
 Shared page:
 
 - `LiveQuotaView`
-  - Renders one `Section` per `LiveQuotaTracker`, each backed by its own
-    `UsageTrackerViewModel`.
-  - Owns the fan-out toolbar refresh and one auto-refresh loop per tracker.
+  - Renders one `Section` per `LiveQuotaTracker`, each backed by its own `UsageTrackerViewModel`.
+  - Refreshes every enabled provider from the toolbar. `QuotaMonitor` owns the loops.
 
 Recommended shared view model:
 
@@ -582,8 +473,7 @@ Then Codex becomes one provider implementation:
 - `CodexUsageService`
 - `CodexUsageDisplayPolicy`, if Codex-specific labels remain separate
 
-Keep future tracker work inside this abstraction unless a provider genuinely
-needs a different user experience.
+Keep future tracker work inside this abstraction unless a provider genuinely needs a different user experience.
 
 ## Steps To Add A New Tracker
 
@@ -594,8 +484,7 @@ needs a different user experience.
 
 2. **Define the provider resolver**
    - Add a credential resolver that returns a provider credential state.
-   - Keep token parsing and storage paths testable through injected closures or
-     file URLs.
+   - Keep token parsing and storage paths testable through injected closures or file URLs.
 
 3. **Define the provider client**
    - Add a client protocol for test injection.
@@ -610,17 +499,13 @@ needs a different user experience.
 
 5. **Add display policy**
    - Add window labels.
-   - Reset formatting is shared and distance-based; a new tracker should not
-     need its own rules.
+   - Reset formatting is shared and distance-based; a new tracker should not need its own rules.
    - Keep the row layout consistent.
 
 6. **Wire it into the page**
-   - Add a `LiveQuotaTracker` static with the provider's service, limit mapping,
-     poll cadence, and `UsageTrackerCopy`.
-   - Add it to `LiveQuotaTracker.all`, a `@StateObject` view model, a section,
-     and an auto-refresh `.task` in `LiveQuotaView`.
-   - Do not add a sidebar item or a detail route. Trackers are sections on one
-     page.
+   - Add a `LiveQuotaTracker` static with the provider's service, limit mapping, poll cadence, and `UsageTrackerCopy`.
+   - Add the provider to `QuotaServices` in `BorderCollieQuota`. Register the tracker in `LiveQuotaTracker.all` and `QuotaMonitor.enabled`. Use the shared model in `LiveQuotaView`.
+   - Do not add a sidebar item or a detail route. Trackers are sections on one page.
    - Add a compact menu-bar descriptor and formatter.
 
 7. **Add previews**
@@ -628,6 +513,7 @@ needs a different user experience.
    - Disable auto refresh in previews.
 
 8. **Add tests**
+   - Put provider tests in `Packages/BorderCollieCore/Tests/BorderCollieQuotaTests`. Keep app tests in `BorderCollieTests`.
    - Credential parse tests.
    - Successful response normalization test.
    - Unauthorized/expired mapping test.
@@ -636,9 +522,9 @@ needs a different user experience.
    - Timeout or no-overlap behavior test when practical.
 
 9. **Verify**
+   - Run `swift test --package-path Packages/BorderCollieCore`.
    - Run `xcodebuild build-for-testing`.
-   - Avoid app-hosted `xcodebuild test` until the scheme/test host is adjusted
-     to avoid launching and hanging.
+   - Avoid app-hosted `xcodebuild test` until the scheme/test host is adjusted to avoid launching and hanging.
 
 ## Security And Privacy Standards
 
@@ -682,35 +568,27 @@ Timeout:
 
 ### Inverting provider-reported used percentage
 
-Providers often report used percentage. Keep that value in the normalized
-model, clamp it to `0...100`, and derive the UI's remaining percentage as
-`100 - used` in shared display policy.
+Providers often report used percentage. Keep that value in the normalized model, clamp it to `0...100`, and derive the UI's remaining percentage as `100 - used` in shared display policy.
 
 ### Relative updated timestamps
 
-SwiftUI relative date styles update continuously. The product standard is a
-static updated time that changes only after refresh.
+SwiftUI relative date styles update continuously. The product standard is a static updated time that changes only after refresh.
 
 ### Preview side effects
 
-Previews must not read Keychain, read user auth files, or call remote endpoints.
-Always inject preview quota data and disable auto refresh.
+Previews must not read Keychain, read user auth files, or call remote endpoints. Always inject preview quota data and disable auto refresh.
 
 ### Overlapping auto refresh
 
-Auto refresh must not start a second query while one is still running. Keep the
-view-model `isLoading` guard.
+Auto refresh must not start a second query while one is still running. Keep the view-model `isLoading` guard.
 
 ### App sandbox failures
 
-Trackers may need access to user auth files, Keychain subprocesses, and network
-requests. If sandbox settings change, retest credential lookup and remote query.
+Trackers may need access to user auth files, Keychain subprocesses, and network requests. If sandbox settings change, retest credential lookup and remote query.
 
 ### App-hosted tests launching UI
 
-The current Xcode test scheme may launch the macOS app for tests. Use
-`build-for-testing` for safe compile verification unless the test host is
-reconfigured.
+The current Xcode test scheme may launch the macOS app for tests. Use `build-for-testing` for safe compile verification unless the test host is reconfigured.
 
 ## Current Verification Baseline
 
@@ -720,5 +598,4 @@ The current implementation has been verified with:
 xcodebuild build-for-testing -project BorderCollie.xcodeproj -scheme BorderCollie -destination 'platform=macOS' -derivedDataPath /private/tmp/BorderCollieDerivedDataBuild CODE_SIGNING_ALLOWED=NO
 ```
 
-Use the same command after tracker changes unless you intentionally need a
-runtime UI test.
+Use the same command after tracker changes unless you intentionally need a runtime UI test.

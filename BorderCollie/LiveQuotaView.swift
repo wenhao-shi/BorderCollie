@@ -1,3 +1,4 @@
+import BorderCollieQuota
 import SwiftUI
 
 /// The user-facing copy for one tracker's non-success states.
@@ -30,7 +31,7 @@ struct LiveQuotaTracker: Identifiable, Sendable {
         id: "codex",
         title: "Codex",
         icon: .codex,
-        service: CodexQuotaService.live,
+        service: QuotaServices.codex,
         usageLimits: CodexUsageLimitDisplay.usageLimits,
         refreshInterval: .seconds(30),
         copy: UsageTrackerCopy(
@@ -51,9 +52,9 @@ struct LiveQuotaTracker: Identifiable, Sendable {
         id: "claude_code",
         title: "Claude Code",
         icon: .claudeCode,
-        service: ClaudeQuotaService.live,
+        service: QuotaServices.claudeCode,
         usageLimits: ClaudeUsageLimitDisplay.usageLimits,
-        refreshInterval: .seconds(Int(ClaudeUsageRequestGate.minimumRefreshInterval)),
+        refreshInterval: .seconds(Int(QuotaServices.claudeRefreshInterval)),
         copy: UsageTrackerCopy(
             querying: "Checking Claude Code usage…",
             ready: "Refresh to check your current Claude Code usage.",
@@ -72,7 +73,7 @@ struct LiveQuotaTracker: Identifiable, Sendable {
         id: "antigravity",
         title: "Antigravity",
         icon: .antigravity,
-        service: AntigravityQuotaService.live,
+        service: QuotaServices.antigravity,
         usageLimits: AntigravityUsageLimitDisplay.usageLimits,
         refreshInterval: .seconds(60),
         copy: UsageTrackerCopy(
