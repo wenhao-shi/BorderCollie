@@ -14,17 +14,23 @@ final class UsageTrackerViewModel: ObservableObject {
         self.quota = initialQuota
     }
 
-    func refresh() {
-        guard !isLoading else {
-            return
+    var onReading: ((SubscriptionQuota) -> Void)?
+    private(set) var timedOut = false
+
+    @discardableResult
+    func refresh() -> Task<Void, Never> {
+        if let refreshTask, !refreshTask.isCancelled {
+            return refreshTask
         }
 
         isLoading = true
 
-        refreshTask = Task { [service] in
+        let task = Task { [service] in
             defer {
-                isLoading = false
-                refreshTask = nil
+                if !Task.isCancelled {
+                    isLoading = false
+                    refreshTask = nil
+                }
             }
 
             let result = await UsageQuotaQuery.query(service: service)
@@ -34,8 +40,11 @@ final class UsageTrackerViewModel: ObservableObject {
 
             switch result {
             case .success(let quota):
+                timedOut = false
                 self.quota = quota
+                onReading?(quota)
             case .failure:
+                timedOut = true
                 self.quota = .error(
                     tool: service.toolID,
                     status: .valid,
@@ -44,9 +53,13 @@ final class UsageTrackerViewModel: ObservableObject {
                 )
             }
         }
+        refreshTask = task
+        return task
     }
 
     func cancelRefresh() {
         refreshTask?.cancel()
+        refreshTask = nil
+        isLoading = false
     }
 }

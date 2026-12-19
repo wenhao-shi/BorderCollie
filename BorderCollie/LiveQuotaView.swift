@@ -102,6 +102,8 @@ struct LiveQuotaView: View {
     @AppStorage(UsageLimitTrackerPreferenceKey.claudeCode) private var tracksClaudeCode = true
     @AppStorage(UsageLimitTrackerPreferenceKey.antigravity) private var tracksAntigravity = true
 
+    @AppStorage(QuotaMonitor.backgroundKey) private var backgroundAlerts = true
+    @ObservedObject private var monitor = QuotaMonitor.shared
     @StateObject private var codex: UsageTrackerViewModel
     @StateObject private var claudeCode: UsageTrackerViewModel
     @StateObject private var antigravity: UsageTrackerViewModel
@@ -111,9 +113,9 @@ struct LiveQuotaView: View {
 
     @MainActor
     init(runsAutoRefresh: Bool = true) {
-        _codex = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.codex.service))
-        _claudeCode = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.claudeCode.service))
-        _antigravity = StateObject(wrappedValue: UsageTrackerViewModel(service: LiveQuotaTracker.antigravity.service))
+        _codex = StateObject(wrappedValue: QuotaMonitor.shared.models[LiveQuotaTracker.codex.id]!)
+        _claudeCode = StateObject(wrappedValue: QuotaMonitor.shared.models[LiveQuotaTracker.claudeCode.id]!)
+        _antigravity = StateObject(wrappedValue: QuotaMonitor.shared.models[LiveQuotaTracker.antigravity.id]!)
         self.runsAutoRefresh = runsAutoRefresh
         self.usesTrackerPreferences = true
     }
@@ -136,6 +138,14 @@ struct LiveQuotaView: View {
         Group {
             if hasEnabledTrackers {
                 Form {
+                    if usesTrackerPreferences {
+                        Section {
+                            Toggle("Background checks and quota alerts", isOn: $backgroundAlerts)
+                                .disabled(!runsAutoRefresh || Self.isRunningInXcodePreview)
+                        } footer: {
+                            Text(monitor.notificationIssue ?? "Keep checking enabled trackers while BorderCollie is open. Get an alert if quota may run out before reset.")
+                        }
+                    }
                     if showsCodex {
                         trackerSection(.codex, viewModel: codex)
                     }
@@ -186,16 +196,19 @@ struct LiveQuotaView: View {
                 .keyboardShortcut("r", modifiers: .command)
             }
         }
-        // One loop per provider, so one provider's cadence does not drag the
-        // others and a slow provider cannot delay its neighbours' polls.
-        .task(id: showsCodex) {
-            await autoRefresh(codex, enabled: showsCodex, every: LiveQuotaTracker.codex.refreshInterval)
+        .onAppear {
+            guard runsAutoRefresh, !Self.isRunningInXcodePreview else { return }
+            monitor.show(.window)
         }
-        .task(id: showsClaudeCode) {
-            await autoRefresh(claudeCode, enabled: showsClaudeCode, every: LiveQuotaTracker.claudeCode.refreshInterval)
+        .onDisappear {
+            if runsAutoRefresh, !Self.isRunningInXcodePreview { monitor.hide(.window) }
         }
-        .task(id: showsAntigravity) {
-            await autoRefresh(antigravity, enabled: showsAntigravity, every: LiveQuotaTracker.antigravity.refreshInterval)
+        .onChange(of: [tracksCodex, tracksClaudeCode, tracksAntigravity, backgroundAlerts]) {
+            if runsAutoRefresh, !Self.isRunningInXcodePreview { monitor.reconcile() }
+        }
+        .task(id: backgroundAlerts) {
+            guard runsAutoRefresh, !Self.isRunningInXcodePreview else { return }
+            await monitor.checkPermission()
         }
     }
 
@@ -323,7 +336,7 @@ struct LiveQuotaView: View {
                 )
             default:
                 ForEach(tracker.usageLimits(quota)) { limit in
-                    limitRow(limit)
+                    limitRow(limit, forecast: usesTrackerPreferences ? monitor.forecasts[tracker.id + "." + limit.id] : nil)
                 }
             }
         } else {
@@ -353,8 +366,12 @@ struct LiveQuotaView: View {
         }
     }
 
-    private func limitRow(_ limit: UsageLimitDisplay) -> some View {
-        VStack(alignment: .leading, spacing: UsageDesign.Spacing.small) {
+    private func limitRow(_ limit: UsageLimitDisplay, forecast: QuotaForecast?) -> some View {
+        let summary = forecast.flatMap { forecast in
+            forecast.reset > Date() && Date().timeIntervalSince(forecast.sampledAt) < 900
+                && limit.remainingPercentage > 0 ? forecast.summary : nil
+        }
+        return VStack(alignment: .leading, spacing: UsageDesign.Spacing.small) {
             HStack(alignment: .firstTextBaseline, spacing: UsageDesign.Spacing.small) {
                 Text(limit.title)
                     .fontWeight(.medium)
@@ -376,11 +393,16 @@ struct LiveQuotaView: View {
             }
 
             QuotaProgressBar(limit: limit)
+            if let summary {
+                Text(summary)
+                    .font(.caption)
+                    .foregroundStyle(forecast?.exhaustion == nil ? Color.secondary : Color.orange)
+            }
         }
         .padding(.vertical, UsageDesign.Spacing.tight)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(limit.title)
-        .accessibilityValue(accessibilityValue(for: limit))
+        .accessibilityValue(accessibilityValue(for: limit) + (summary.map { ", " + $0 } ?? ""))
     }
 
     private func accessibilityValue(for limit: UsageLimitDisplay) -> String {
@@ -424,37 +446,6 @@ struct LiveQuotaView: View {
         .accessibilityElement(children: .combine)
     }
 
-    @MainActor
-    private func autoRefresh(
-        _ viewModel: UsageTrackerViewModel,
-        enabled: Bool,
-        every interval: Duration
-    ) async {
-        guard enabled else {
-            viewModel.cancelRefresh()
-            return
-        }
-
-        guard runsAutoRefresh, !Self.isRunningInXcodePreview else {
-            return
-        }
-
-        viewModel.refresh()
-
-        while !Task.isCancelled {
-            do {
-                try await Task.sleep(for: interval)
-            } catch {
-                return
-            }
-
-            guard !Task.isCancelled else {
-                return
-            }
-
-            viewModel.refresh()
-        }
-    }
 }
 
 private extension LiveQuotaView {
