@@ -26,19 +26,19 @@ import Testing
     for pose in MenuDog.allCases {
         let image = pose.icon
         #expect(image.isTemplate)
-        #expect(image.size == NSSize(width: 18, height: 18))
+        #expect(image.size == NSSize(width: 22, height: 18))
         let bitmap = try #require(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 36,
+            bitmapDataPlanes: nil, pixelsWide: 44, pixelsHigh: 36,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         ))
         let context = try #require(NSGraphicsContext(bitmapImageRep: bitmap))
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = context
-        image.draw(in: NSRect(x: 0, y: 0, width: 36, height: 36))
+        image.draw(in: NSRect(x: 0, y: 0, width: 44, height: 36))
         NSGraphicsContext.restoreGraphicsState()
-        let mask = Data((0..<1296).map { index in
-            UInt8((bitmap.colorAt(x: index % 36, y: index / 36)?.alphaComponent ?? 0) * 255)
+        let mask = Data((0..<1584).map { index in
+            UInt8((bitmap.colorAt(x: index % 44, y: index / 44)?.alphaComponent ?? 0) * 255)
         })
         #expect(mask.first == 0)
         #expect(mask.filter { $0 > 128 }.count > 100)

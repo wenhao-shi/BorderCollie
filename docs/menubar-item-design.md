@@ -35,7 +35,7 @@ The example shows the original quota surface. The app injects separate [session 
 
 ## Menu-bar dog
 
-[MenuDog](../BorderCollie/AgentIcon.swift) uses four 18-point vector templates. The first matching pose wins. If any session needs user input, the dog tilts its head. Check all sources for waits before checking for work. A running session shows the dog in motion. A known window at or below the red quota threshold shows the sleeping dog. The dog sits in all other cases. Missing tiers do not count as depleted. The icon uses existing readings and adds no polling.
+[MenuDog](../BorderCollie/AgentIcon.swift) uses four vector templates on one 22×18-point canvas, so a pose change never shifts neighboring menu-bar items. Each SVG `viewBox` sets the scale of its pose: the wide resting and running poses are drawn larger than the upright ones to match the visual size of neighboring icons. The first matching pose wins. If any session needs user input, the dog tilts its head. Check all sources for waits before checking for work. A running session shows the dog in motion. A known window at or below the red quota threshold shows the sleeping dog. The dog sits in all other cases. Missing tiers do not count as depleted. The icon uses existing readings and adds no polling.
 
 The [original border collie](../assets/menu-bar/border-collie/original.png) and [alternative puppy](../assets/menu-bar/puppy/original.png) have transparent backgrounds. The four `MenuDog` image sets in the asset catalog simplify the border collie outlines for the menu bar. The puppy vectors remain in [assets](../assets/menu-bar/puppy). The original alpaca and the app icon are unchanged.
 
