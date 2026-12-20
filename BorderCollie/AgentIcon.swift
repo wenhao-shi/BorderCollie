@@ -76,7 +76,7 @@ enum MenuDog: CaseIterable {
     @MainActor
     private static let icons = Dictionary(uniqueKeysWithValues: allCases.map { pose in
         let image = NSImage(resource: pose.resource)
-        image.size = NSSize(width: 18, height: 18)
+        image.size = NSSize(width: 22, height: 18)
         image.isTemplate = true
         return (pose, image)
     })
