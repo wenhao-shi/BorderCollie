@@ -25,7 +25,7 @@ The app is local-first by design. Provider credentials are read from provider-ow
 
 For local Codex and Antigravity chats, turn on **Orca chats** in the menu-bar popup. Each row shows the agent icon, workspace, and status. **Codex CLI sessions** requires an existing local [Codex App Server](https://learn.chatgpt.com/docs/app-server) shared by the CLI. [Claude Code sessions](https://code.claude.com/docs/en/agent-view#read-session-state-from-a-script) has its own switch.
 
-The dog tilts its head when any session needs your input, even while other sessions run. BorderCollie keeps the list in memory and installs no hooks. A check can miss a short prompt. See [session monitoring](docs/live-agent-board-feasibility.md) for limits and the status of other providers.
+The menu-bar dog shows an exclamation mark when any session needs your input, even while other sessions run. BorderCollie keeps the list in memory and installs no hooks. A check can miss a short prompt. See [session monitoring](docs/live-agent-board-feasibility.md) for limits and the status of other providers.
 
 ## Supported Trackers
 
