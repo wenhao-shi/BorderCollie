@@ -452,8 +452,8 @@ Current request-level modifiers:
 - Codex does not report cache-write duration; OpenAI writes use the 30-minute
   rate, not the 12-hour one.
 - Cache-read rates are not always 0.1x input: Fable/Mythos 5.1 and 5.2 are
-  0.025x; Opus 5.5, Sonnet 5.5, GPT-6.1 and later, and Gemini 4 are 0.05x. Copy each rate from the pricing
-  table rather than deriving it.
+  0.025x; Opus and Sonnet 5.5 and 5.6, GPT-6.1 and later, and Gemini 4 are
+  0.05x. Copy each rate from the pricing table rather than deriving it.
 
 ### Effective-Dated Catalog
 

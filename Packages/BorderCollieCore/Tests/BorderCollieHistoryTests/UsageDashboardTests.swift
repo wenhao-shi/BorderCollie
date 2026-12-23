@@ -298,6 +298,31 @@ struct UsageDashboardTests {
         ) == "claude-fable-5-2")
     }
 
+    @Test(arguments: [
+        ("claude-opus-5-6", "anthropic-opus-5-6", Int64(1_336_000)),
+        ("claude-sonnet-5-6", "anthropic-sonnet-5-6", Int64(668_000)),
+    ])
+    func pricingCoversClaude56ModelsFromLaunch(model: String, ruleID: String, cost: Int64) throws {
+        let engine = UsagePricingEngine()
+        let atLaunch = try makeEvent(
+            agent: .claudeCode, authority: .anthropic, model: model,
+            occurredAt: "2026-12-21T00:00:00Z", input: 100, cacheWrite: 20,
+            cacheRead: 30, output: 40, write5m: 10, write1h: 10
+        )
+        #expect(engine.price(atLaunch) == .priced(costNanodollars: cost, ruleID: ruleID))
+
+        let beforeLaunch = try makeEvent(
+            agent: .claudeCode, authority: .anthropic, model: model,
+            occurredAt: "2026-12-20T23:59:59Z"
+        )
+        #expect(engine.price(beforeLaunch) == .unavailable(.unknownModel))
+
+        #expect(UsageModelCatalog.canonicalModelID(
+            authority: .anthropic, rawModelID: model,
+            occurredAtMilliseconds: timestamp("2026-12-21T00:00:00Z")
+        ) == model)
+    }
+
     @Test func pricingUsesEffectiveRuleCacheClassesAndLongContextModifier() throws {
         var claude = try makeEvent(
             agent: .claudeCode, authority: .anthropic, model: "claude-sonnet-5",
