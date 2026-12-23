@@ -18,6 +18,7 @@
 - `BorderCollie/BorderCollieApp.swift`: app entry point.
 - `BorderCollie/AppDelegate.swift`: keep-alive + Dock/menu-bar activation policy.
 - `BorderCollie/ContentView.swift`: root sidebar/detail navigation.
+- `BorderCollie/AppIcon.icon`: Icon Composer app icon (`border-collie.svg`, `glass.svg`, `glow.png`).
 - `BorderCollie/UsageDesign.swift`: the shared visual scale (corner radii, spacing, metric fonts), the `MetricTile` used by every metric surface, and the quota threshold tint.
 - `BorderCollie/AgentUsageMenuBarView.swift`: menu-bar usage popup UI.
 - `BorderCollie/MenuBarUsageViewModel.swift`: menu-bar refresh orchestration, row state, and compact provider summaries.
@@ -380,6 +381,13 @@ Read `docs/menubar-item-design.md` before changing the menu-bar companion UI or 
 - Context: `prefix(4)` truncated the list with no way to reach the rest, and at caption weight an `xmark.octagon` read the same as a timestamp.
 - Alternatives considered: an alert on refresh.
 - Rationale: import failures are about the index, not about the numbers on screen; coverage caveats stay in the footer because they qualify those numbers. The popover shows every issue.
+
+### Decision: the app icon is an Icon Composer document
+
+- Context: the flattened PNG icon set could not pick up Liquid Glass, so the icon looked rough next to system apps.
+- Rationale: `AppIcon.icon` keeps the dog, glass, and glow as separate layers. The system refracts the glow at the glass edge on macOS 27; macOS 26 shows the same icon without that refraction.
+- Keep `glass.svg` about 5 px inside the 1024 px icon outline. Where the glass touches the canvas edge, the system stops refracting and the corners show broken streaks.
+- `glow.png` is a blurred copy of `border-collie.svg`. Regenerate it when the dog changes.
 
 When adding future trackers, preserve:
 
